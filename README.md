@@ -85,7 +85,7 @@ O **Monkey Grab** é gratuito e de código aberto. Se a extensão já garantiu j
     <img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors" />
   </a>
   &nbsp;
-  <a href="https://buymeacoffee.com/tioxmogger">
+  <a href="https://buymeacoffee.com/kawanntxsh">
     <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee" />
   </a>
 </p>
