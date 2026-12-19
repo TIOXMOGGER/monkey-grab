@@ -1,0 +1,125 @@
+{
+  "manifest_version": 3,
+  "name": "Monkey Grab",
+  "version": "2.4.0",
+  "description": "Monkey Grab — agarra automaticamente jogos grátis, DLCs e chaves na Epic Games, Steam, GOG, IndieGala, Prime Gaming, Alienware Arena e AMD Gaming.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Monkey Grab · Catador de Jogos Grátis",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; img-src 'self' https: data:; connect-src 'self' https://store-site-backend-static-ipv4.ak.epicgames.com https://egs-platform-service.store.epicgames.com https://store.epicgames.com https://www.epicgames.com https://store.steampowered.com https://www.gog.com https://freebies.indiegala.com https://www.indiegala.com https://gaming.amazon.com https://luna.amazon.com https://luna.amazon.com.br https://luna.amazon.co.uk https://luna.amazon.de https://luna.amazon.fr https://luna.amazon.es https://luna.amazon.it https://luna.amazon.ca https://luna.amazon.nl https://luna.amazon.pl https://luna.amazon.se https://*.alienwarearena.com https://*.amdgaming.com https://*.amdgaming.gg;"
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "tabs",
+    "scripting",
+    "notifications",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "https://store-site-backend-static-ipv4.ak.epicgames.com/*",
+    "https://egs-platform-service.store.epicgames.com/*",
+    "https://store.epicgames.com/*",
+    "https://www.epicgames.com/store/*",
+    "https://store.steampowered.com/*",
+    "https://www.gog.com/*",
+    "https://freebies.indiegala.com/*",
+    "https://www.indiegala.com/*",
+    "https://gaming.amazon.com/*",
+    "https://luna.amazon.com/*",
+    "https://luna.amazon.com.br/*",
+    "https://luna.amazon.co.uk/*",
+    "https://luna.amazon.de/*",
+    "https://luna.amazon.fr/*",
+    "https://luna.amazon.es/*",
+    "https://luna.amazon.it/*",
+    "https://luna.amazon.ca/*",
+    "https://luna.amazon.nl/*",
+    "https://luna.amazon.pl/*",
+    "https://luna.amazon.se/*",
+    "https://*.alienwarearena.com/*",
+    "https://*.amdgaming.com/*",
+    "https://*.amdgaming.gg/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://store.epicgames.com/*",
+        "https://www.epicgames.com/store/*"
+      ],
+      "js": ["content/epic.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://store.steampowered.com/*"
+      ],
+      "js": ["content/steam.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://www.gog.com/*"
+      ],
+      "js": ["content/gog.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://freebies.indiegala.com/*",
+        "https://www.indiegala.com/*"
+      ],
+      "js": ["content/indiegala.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://gaming.amazon.com/*",
+        "https://luna.amazon.com/*",
+        "https://luna.amazon.com.br/*",
+        "https://luna.amazon.co.uk/*",
+        "https://luna.amazon.de/*",
+        "https://luna.amazon.fr/*",
+        "https://luna.amazon.es/*",
+        "https://luna.amazon.it/*",
+        "https://luna.amazon.ca/*",
+        "https://luna.amazon.nl/*",
+        "https://luna.amazon.pl/*",
+        "https://luna.amazon.se/*"
+      ],
+      "js": ["content/prime.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://*.alienwarearena.com/*"
+      ],
+      "js": ["content/alienware.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://*.amdgaming.com/*",
+        "https://*.amdgaming.gg/*"
+      ],
+      "js": ["content/amdgaming.js"],
+      "run_at": "document_end"
+    }
+  ]
+}

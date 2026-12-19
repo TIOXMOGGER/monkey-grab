@@ -1,0 +1,1552 @@
+import {
+  getMissingStorePermissions,
+  STORE_REQUIRED_ORIGINS,
+} from '../shared/permissions';
+import {
+  maskSerialCode,
+  sanitizeHttpsImageUrl,
+  sanitizeStoreExternalUrl,
+} from '../shared/security';
+import {
+  exportStateBackup,
+  importStateBackup,
+  loadState,
+  updateState,
+} from '../shared/storage';
+import type {
+  ClaimFrequency,
+  ExtensionState,
+  FreeGame,
+  ItemKind,
+  StoreId,
+} from '../shared/types';
+
+const STORE_IDS: StoreId[] = [
+  'epic',
+  'steam',
+  'gog',
+  'indiegala',
+  'prime',
+  'alienware',
+  'amdgaming',
+];
+
+const STORE_LABELS: Record<StoreId, string> = {
+  epic: 'Epic Games',
+  steam: 'Steam',
+  gog: 'GOG',
+  indiegala: 'IndieGala',
+  prime: 'Prime Gaming',
+  alienware: 'Alienware Arena',
+  amdgaming: 'AMD Gaming',
+};
+
+const FILTER_CHIP_NAMES: Record<'all' | StoreId, string> = {
+  all: 'Todos',
+  epic: 'Epic',
+  steam: 'Steam',
+  gog: 'GOG',
+  indiegala: 'IndieGala',
+  prime: 'Prime',
+  alienware: 'Alienware',
+  amdgaming: 'AMD',
+};
+
+const STORE_MONOGLYPHS: Record<StoreId, string> = {
+  epic: 'EP',
+  steam: 'ST',
+  gog: 'GG',
+  indiegala: 'IG',
+  prime: 'PR',
+  alienware: 'AW',
+  amdgaming: 'AM',
+};
+
+const STORE_LOGIN_URLS: Record<StoreId, string> = {
+  epic: 'https://store.epicgames.com/en-US/login',
+  steam: 'https://store.steampowered.com/login/',
+  gog: 'https://www.gog.com/en/',
+  indiegala: 'https://www.indiegala.com/login',
+  prime: 'https://luna.amazon.com/claims/home',
+  alienware: 'https://www.alienwarearena.com/login',
+  amdgaming: 'https://www.amdgaming.com/promotions',
+};
+
+const VIEW_TITLES: Record<string, string> = {
+  games: 'Jogos',
+  keys: 'Chaves salvas',
+  stores: 'Lojas',
+  automation: 'Automação',
+  history: 'Histórico',
+};
+
+type KindFilter = 'all' | ItemKind;
+type PlatFilter = 'all' | 'steam' | 'nonsteam';
+
+const VALID_TABS = new Set<string>(['games', 'keys', 'stores', 'automation', 'history']);
+const VALID_KINDS = new Set<string>(['all', 'game', 'dlc', 'playtest']);
+const VALID_PLATS = new Set<string>(['all', 'steam', 'nonsteam']);
+
+const STATE_STORAGE_KEY = 'fgc_state_v1';
+const UI_STATE_KEY = 'fgc_ui_state_v1';
+
+interface PopupUiState {
+  tab: string;
+  filter: 'all' | StoreId;
+  kindFilter: KindFilter;
+  platFilter: PlatFilter;
+  search: string;
+  hideUpcoming: boolean;
+  alertsExpanded: boolean;
+  scrollMap: Record<string, number>;
+}
+
+let currentTab = 'games';
+let currentFilter: 'all' | StoreId = 'all';
+let currentKindFilter: KindFilter = 'all';
+let currentPlatFilter: PlatFilter = 'all';
+let searchQuery = '';
+let hideUpcoming = false;
+let alertsExpanded = false;
+let scrollMap: Record<string, number> = {};
+let isRestoringScroll = false;
+let scrollSaveTimer: ReturnType<typeof setTimeout> | null = null;
+let highlightedItemId: string | null = null;
+let cachedMissingStores: StoreId[] = [];
+let cachedMissingOrigins: string[] = [];
+
+function currentScrollKey(): string {
+  return currentTab === 'games'
+    ? `games:${currentFilter}:${currentKindFilter}:${currentPlatFilter}`
+    : currentTab;
+}
+
+function buildUiSnapshot(): PopupUiState {
+  return {
+    tab: currentTab,
+    filter: currentFilter,
+    kindFilter: currentKindFilter,
+    platFilter: currentPlatFilter,
+    search: searchQuery,
+    hideUpcoming,
+    alertsExpanded,
+    scrollMap,
+  };
+}
+
+async function saveUiState(): Promise<void> {
+  if (scrollSaveTimer !== null) {
+    clearTimeout(scrollSaveTimer);
+    scrollSaveTimer = null;
+  }
+  await chrome.storage.local.set({ [UI_STATE_KEY]: buildUiSnapshot() }).catch(() => undefined);
+}
+
+function scheduleSaveUiState(): void {
+  if (scrollSaveTimer !== null) {
+    clearTimeout(scrollSaveTimer);
+  }
+  scrollSaveTimer = setTimeout(() => {
+    scrollSaveTimer = null;
+    void saveUiState();
+  }, 60);
+}
+
+async function loadUiState(): Promise<void> {
+  try {
+    const raw = await chrome.storage.local.get(UI_STATE_KEY);
+    const saved = raw[UI_STATE_KEY] as Partial<PopupUiState> | undefined;
+    if (!saved || typeof saved !== 'object') return;
+
+    if (typeof saved.tab === 'string' && VALID_TABS.has(saved.tab)) {
+      currentTab = saved.tab;
+    }
+    if (
+      saved.filter === 'all' ||
+      (typeof saved.filter === 'string' && STORE_IDS.includes(saved.filter as StoreId))
+    ) {
+      currentFilter = saved.filter as 'all' | StoreId;
+    }
+    if (typeof saved.kindFilter === 'string' && VALID_KINDS.has(saved.kindFilter)) {
+      currentKindFilter = saved.kindFilter as KindFilter;
+    }
+    if (typeof saved.platFilter === 'string' && VALID_PLATS.has(saved.platFilter)) {
+      currentPlatFilter = saved.platFilter as PlatFilter;
+    }
+    if (typeof saved.search === 'string') {
+      searchQuery = saved.search;
+    }
+    if (typeof saved.hideUpcoming === 'boolean') {
+      hideUpcoming = saved.hideUpcoming;
+    }
+    if (typeof saved.alertsExpanded === 'boolean') {
+      alertsExpanded = saved.alertsExpanded;
+    }
+    if (saved.scrollMap && typeof saved.scrollMap === 'object') {
+      const cleanMap: Record<string, number> = {};
+      for (const [k, v] of Object.entries(saved.scrollMap)) {
+        if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+          cleanMap[k] = v;
+        }
+      }
+      scrollMap = cleanMap;
+    }
+  } catch {
+    // Segue com padrão
+  }
+}
+
+function applyUrlDeepLinkParams(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  let overridden = false;
+
+  const tabParam = params.get('tab');
+  if (tabParam && VALID_TABS.has(tabParam)) {
+    currentTab = tabParam;
+    overridden = true;
+  }
+
+  const storeParam = params.get('store');
+  if (
+    storeParam === 'all' ||
+    (storeParam && STORE_IDS.includes(storeParam as StoreId))
+  ) {
+    currentFilter = storeParam as 'all' | StoreId;
+    currentKindFilter = 'all';
+    currentPlatFilter = 'all';
+    searchQuery = '';
+    overridden = true;
+  }
+
+  const highlightParam = params.get('highlight');
+  if (highlightParam) {
+    highlightedItemId = highlightParam;
+    overridden = true;
+  }
+
+  if (overridden) {
+    scrollMap[currentScrollKey()] = 0;
+    try {
+      const cleanParams = new URLSearchParams();
+      if (params.get('mode') === 'tab') {
+        cleanParams.set('mode', 'tab');
+      }
+      const qs = cleanParams.toString();
+      window.history.replaceState(
+        null,
+        '',
+        qs ? `${window.location.pathname}?${qs}` : window.location.pathname,
+      );
+    } catch {
+      // Ignorar se o ambiente bloquear replaceState
+    }
+  }
+
+  return overridden;
+}
+
+function syncActiveTabDom(): void {
+  document.querySelectorAll<HTMLButtonElement>('.nav-item').forEach((navBtn) => {
+    const isActive = (navBtn.dataset.tab ?? 'games') === currentTab;
+    navBtn.classList.toggle('active', isActive);
+    navBtn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+  document.querySelectorAll<HTMLElement>('.tab-panel').forEach((panel) => {
+    panel.classList.toggle('active', panel.id === `tab-${currentTab}`);
+  });
+}
+
+function formatRelativeTime(ts: number | null): string {
+  if (!ts) return 'Nunca verificado';
+  const diffMin = Math.floor((Date.now() - ts) / 60_000);
+  if (diffMin < 1) return 'Verificado agora';
+  if (diffMin < 60) return `Verificado há ${diffMin} min`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `Verificado há ${diffHours} h`;
+  return `Verificado em ${new Date(ts).toLocaleDateString('pt-BR')}`;
+}
+
+function formatEndDate(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
+
+function statusLabel(status: FreeGame['status']): string {
+  switch (status) {
+    case 'available':
+      return 'Disponível';
+    case 'claimed':
+      return 'Na biblioteca';
+    case 'upcoming':
+      return 'Em breve';
+    case 'unavailable':
+      return 'Indisponível';
+  }
+}
+
+function kindBadgeLabel(kind?: ItemKind): string {
+  if (kind === 'dlc') return 'DLC / Item';
+  if (kind === 'playtest') return 'Playtest';
+  return 'Jogo';
+}
+
+function fallbackPlatformLabel(game: FreeGame): string {
+  if (game.platformLabel) return game.platformLabel;
+  if (game.store === 'steam') return 'Steam';
+  if (game.store === 'epic') return 'Epic';
+  if (game.store === 'gog') return 'GOG';
+  if (game.store === 'indiegala') return 'DRM-Free';
+  if (game.store === 'prime') return 'Amazon';
+  return 'Chave';
+}
+
+function isSteamGame(game: FreeGame): boolean {
+  return game.redeemPlatform === 'steam' || game.store === 'steam';
+}
+
+function matchesSubfilters(game: FreeGame): boolean {
+  const kind: ItemKind = game.itemKind ?? 'game';
+  if (currentKindFilter !== 'all' && kind !== currentKindFilter) return false;
+  if (currentPlatFilter === 'steam' && !isSteamGame(game)) return false;
+  if (currentPlatFilter === 'nonsteam' && isSteamGame(game)) return false;
+  return true;
+}
+
+function loginStatusText(login: ExtensionState['health'][StoreId]['login']): string {
+  if (login === 'logged_in') return 'Sessão ativa';
+  if (login === 'logged_out') return 'Desconectado';
+  return 'Aguardando leitura';
+}
+
+function renderSidebarStores(state: ExtensionState): void {
+  const list = document.getElementById('sidebar-stores-list')!;
+  list.replaceChildren();
+
+  for (const store of STORE_IDS) {
+    const enabled = state.settings.stores[store];
+    const health = state.health[store];
+
+    const link = document.createElement('a');
+    link.className = `sidebar-store-row${enabled ? '' : ' disabled'}`;
+    link.href = STORE_LOGIN_URLS[store];
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    const extraInfo = health.accountInfo ? ` · ${health.accountInfo}` : '';
+    link.title = `${STORE_LABELS[store]} · ${loginStatusText(health.login)}${extraInfo}`;
+
+    const dot = document.createElement('span');
+    dot.className = `status-dot dot-${health.login}`;
+
+    const name = document.createElement('span');
+    name.textContent = STORE_LABELS[store];
+
+    link.append(dot, name);
+    list.append(link);
+  }
+}
+
+function renderFilterBars(state: ExtensionState): void {
+  // 1. Store chips (contagem respeita subfiltros ativos de Tipo/Plataforma)
+  document.querySelectorAll<HTMLButtonElement>('.filter-btn').forEach((btn) => {
+    const key = (btn.dataset.store as 'all' | StoreId) ?? 'all';
+    btn.classList.toggle('active', key === currentFilter);
+    btn.replaceChildren();
+
+    if (key !== 'all') {
+      const health = state.health[key];
+      if (state.settings.stores[key] && (health.login === 'logged_out' || health.needsAction)) {
+        const dot = document.createElement('span');
+        dot.className = 'status-dot dot-logged_out';
+        btn.append(dot);
+      }
+    }
+
+    const label = document.createElement('span');
+    label.textContent = FILTER_CHIP_NAMES[key] ?? key;
+    btn.append(label);
+
+    const count = state.games.filter(
+      (g) =>
+        g.status !== 'upcoming' &&
+        (key === 'all' || g.store === key) &&
+        matchesSubfilters(g),
+    ).length;
+
+    if (count > 0) {
+      const countEl = document.createElement('span');
+      countEl.className = 'filter-count';
+      countEl.textContent = String(count);
+      btn.append(countEl);
+    }
+  });
+
+  // 2. Subfiltros de Tipo e Plataforma
+  document.querySelectorAll<HTMLButtonElement>('.seg-btn[data-kind]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.kind === currentKindFilter);
+  });
+  document.querySelectorAll<HTMLButtonElement>('.seg-btn[data-plat]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.plat === currentPlatFilter);
+  });
+
+  // 3. Botão rápido Auto-DLC e Auto-ARP (Alienware)
+  const dlcDot = document.getElementById('quick-dlc-dot')!;
+  const dlcText = document.getElementById('quick-dlc-text')!;
+  dlcDot.className = `status-dot ${state.settings.claimDlcs ? 'dot-logged_in' : 'dot-unknown'}`;
+  dlcText.textContent = `Auto-DLC: ${state.settings.claimDlcs ? 'Sim' : 'Não'}`;
+
+  const arpDot = document.getElementById('quick-arp-dot')!;
+  const arpText = document.getElementById('quick-arp-text')!;
+  const awaAuto = state.settings.alienwareAutoClaim;
+  const maxArp = state.settings.alienwareMaxArp ?? 0;
+  if (!awaAuto) {
+    arpDot.className = 'status-dot dot-unknown';
+    arpText.textContent = 'Auto-Alienware: Não';
+  } else if (maxArp <= 0) {
+    arpDot.className = 'status-dot dot-logged_in';
+    arpText.textContent = 'Auto-ARP: Só 0 ARP';
+  } else if (maxArp >= 99999) {
+    arpDot.className = 'status-dot dot-logged_in';
+    arpText.textContent = 'Auto-ARP: Sem limite';
+  } else {
+    arpDot.className = 'status-dot dot-logged_in';
+    arpText.textContent = `Auto-ARP: ≤${maxArp.toLocaleString('pt-BR')}`;
+  }
+
+  // 4. Barra de controle Alienware ARP diretamente na página Jogos (visível na seção Alienware)
+  const awaPanel = document.getElementById('alienware-games-panel')!;
+  awaPanel.classList.toggle('hidden', currentFilter !== 'alienware');
+
+  const awaBalanceChip = document.getElementById('awa-games-balance')!;
+  const awaAccInfo = state.health.alienware.accountInfo;
+  if (awaAccInfo) {
+    awaBalanceChip.textContent = `Saldo: ${awaAccInfo}`;
+    awaBalanceChip.classList.remove('hidden');
+  } else {
+    awaBalanceChip.textContent = '';
+    awaBalanceChip.classList.add('hidden');
+  }
+
+  const awaDesc = document.getElementById('awa-games-desc')!;
+  if (!awaAuto) {
+    awaDesc.textContent =
+      'Compra automática desativada no Alienware — veja os pontos ARP de cada oferta abaixo e resgate manualmente.';
+  } else if (maxArp <= 0) {
+    awaDesc.textContent =
+      'Compra automática ativa apenas para ofertas de 0 ARP (nunca gasta seus pontos ARP sozinho).';
+  } else if (maxArp >= 99999) {
+    awaDesc.textContent =
+      'Compra automática ativa com pontos ARP sem limite de custo.';
+  } else {
+    awaDesc.textContent = `Compra automática ativa usando seus pontos para ofertas de até ${maxArp.toLocaleString('pt-BR')} ARP.`;
+  }
+
+  const gamesAwaAutoEl = document.getElementById('opt-games-awa-autoclaim') as HTMLInputElement;
+  const gamesAwaMaxEl = document.getElementById('opt-games-awa-max-arp') as HTMLSelectElement;
+  gamesAwaAutoEl.checked = awaAuto;
+  gamesAwaMaxEl.value = String(maxArp);
+  gamesAwaMaxEl.disabled = !awaAuto;
+}
+
+function renderAlerts(state: ExtensionState): void {
+  const box = document.getElementById('alert-box')!;
+  box.replaceChildren();
+  let totalRows = 0;
+  const missingSet = new Set<StoreId>(cachedMissingStores);
+
+  if (cachedMissingStores.length > 0 && cachedMissingOrigins.length > 0) {
+    const originsSnapshot = [...cachedMissingOrigins];
+    const row = document.createElement('div');
+    row.className = 'alert-row';
+    const dot = document.createElement('span');
+    dot.className = 'status-dot dot-logged_out';
+    const strong = document.createElement('strong');
+    strong.textContent = 'Permissão pendente';
+    const msg = document.createElement('span');
+    msg.textContent = `Libere acesso para ${cachedMissingStores.map((s) => STORE_LABELS[s]).join(', ')}`;
+    const btn = document.createElement('button');
+    btn.className = 'btn-solid compact alert-btn';
+    btn.textContent = 'Autorizar';
+    btn.onclick = () => {
+      const req = chrome.permissions.request({ origins: originsSnapshot });
+      void req.then(() => render()).catch(() => undefined);
+    };
+    row.append(dot, strong, msg, btn);
+    box.append(row);
+    totalRows++;
+  }
+
+  const storeAlerts: HTMLElement[] = [];
+
+  for (const store of STORE_IDS) {
+    if (!state.settings.stores[store]) continue;
+    if (missingSet.has(store)) continue;
+    const health = state.health[store];
+    const storeAvail = state.games.filter(
+      (g) => g.store === store && g.status === 'available',
+    ).length;
+
+    if (health.login === 'logged_out') {
+      const row = document.createElement('div');
+      row.className = 'alert-row';
+      const dot = document.createElement('span');
+      dot.className = 'status-dot dot-logged_out';
+      const strong = document.createElement('strong');
+      strong.textContent = STORE_LABELS[store];
+      const msg = document.createElement('span');
+      msg.textContent =
+        storeAvail > 0
+          ? `Desconectado (${storeAvail} ${storeAvail === 1 ? 'oferta disponível' : 'ofertas disponíveis'})`
+          : 'Sessão desconectada';
+      const link = document.createElement('a');
+      link.href = STORE_LOGIN_URLS[store];
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Entrar';
+      row.append(dot, strong, msg, link);
+      storeAlerts.push(row);
+    } else if (health.needsAction && health.actionMessage) {
+      const row = document.createElement('div');
+      row.className = 'alert-row';
+      const dot = document.createElement('span');
+      dot.className = 'status-dot dot-logged_out';
+      const strong = document.createElement('strong');
+      strong.textContent = STORE_LABELS[store];
+      const msg = document.createElement('span');
+      msg.textContent = health.actionMessage;
+      const link = document.createElement('a');
+      link.href = STORE_LOGIN_URLS[store];
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Abrir';
+      row.append(dot, strong, msg, link);
+      storeAlerts.push(row);
+    } else if (health.lastError) {
+      const row = document.createElement('div');
+      row.className = 'alert-row';
+      const dot = document.createElement('span');
+      dot.className = 'status-dot dot-logged_out';
+      const strong = document.createElement('strong');
+      strong.textContent = STORE_LABELS[store];
+      const msg = document.createElement('span');
+      msg.textContent = health.lastError;
+      row.append(dot, strong, msg);
+      storeAlerts.push(row);
+    }
+  }
+
+  // Se houver 3+ alertas de lojas ao mesmo tempo, agrupa em 1 linha compacta expansível
+  if (storeAlerts.length >= 3 && !alertsExpanded) {
+    const summaryRow = document.createElement('div');
+    summaryRow.className = 'alert-row';
+    const dot = document.createElement('span');
+    dot.className = 'status-dot dot-logged_out';
+    const strong = document.createElement('strong');
+    strong.textContent = `${storeAlerts.length} lojas desconectadas`;
+    const msg = document.createElement('span');
+    msg.textContent = 'Conecte suas contas para resgatar automaticamente';
+    const toggleBtn = document.createElement('button');
+    toggleBtn.className = 'btn-outline compact alert-btn';
+    toggleBtn.textContent = 'Mostrar';
+    toggleBtn.onclick = () => {
+      alertsExpanded = true;
+      void saveUiState();
+      void render();
+    };
+    summaryRow.append(dot, strong, msg, toggleBtn);
+    box.append(summaryRow);
+    totalRows++;
+  } else if (storeAlerts.length > 0) {
+    for (const r of storeAlerts) {
+      box.append(r);
+      totalRows++;
+    }
+    if (storeAlerts.length >= 3) {
+      const collapseRow = document.createElement('div');
+      collapseRow.className = 'alert-row';
+      const hideBtn = document.createElement('button');
+      hideBtn.className = 'btn-outline compact alert-btn';
+      hideBtn.textContent = 'Recolher avisos';
+      hideBtn.onclick = () => {
+        alertsExpanded = false;
+        void saveUiState();
+        void render();
+      };
+      collapseRow.append(hideBtn);
+      box.append(collapseRow);
+    }
+  }
+
+  box.classList.toggle('hidden', totalRows === 0);
+}
+
+function createGameCard(game: FreeGame): HTMLElement {
+  const card = document.createElement('div');
+  card.className =
+    highlightedItemId && highlightedItemId === game.id
+      ? 'game-card is-highlighted'
+      : 'game-card';
+  card.dataset.gameId = game.id;
+
+  const img = document.createElement('img');
+  img.className = 'game-thumb';
+  img.src = sanitizeHttpsImageUrl(game.imageUrl) || '../icons/icon128.png';
+  img.alt = '';
+  img.decoding = 'async';
+  img.referrerPolicy = 'no-referrer';
+  img.onerror = () => {
+    img.onerror = null;
+    img.src = '../icons/icon128.png';
+  };
+
+  const info = document.createElement('div');
+  info.className = 'game-info';
+
+  const titleRow = document.createElement('div');
+  titleRow.className = 'game-title-row';
+
+  const title = document.createElement('div');
+  title.className = 'game-title';
+  title.textContent = game.title;
+  title.title = game.title;
+  titleRow.append(title);
+
+  if (game.isNew && game.status === 'available') {
+    const newBadge = document.createElement('span');
+    newBadge.className = 'badge-new';
+    newBadge.textContent = 'Novo';
+    titleRow.append(newBadge);
+  }
+
+  info.append(titleRow);
+
+  // Linha de selos técnicos: Plataforma (Steam vs Não-Steam), Tipo (Jogo / DLC / Playtest) e Custo ARP/Pontos
+  const badgesRow = document.createElement('div');
+  badgesRow.className = 'game-badges';
+
+  const platChip = document.createElement('span');
+  const steamTarget = isSteamGame(game);
+  platChip.className = `meta-chip${steamTarget ? ' chip-steam' : ''}`;
+  platChip.textContent = fallbackPlatformLabel(game);
+  badgesRow.append(platChip);
+
+  const kind: ItemKind = game.itemKind ?? 'game';
+  const kindChip = document.createElement('span');
+  kindChip.className = `meta-chip${kind === 'dlc' ? ' chip-dlc' : ''}`;
+  kindChip.textContent = kindBadgeLabel(kind);
+  badgesRow.append(kindChip);
+
+  if (game.store === 'alienware') {
+    const arpChip = document.createElement('span');
+    if (typeof game.arpCost === 'number' && game.arpCost > 0) {
+      arpChip.className = 'meta-chip chip-cost';
+      arpChip.textContent = `${game.arpCost.toLocaleString('pt-BR')} ARP`;
+      arpChip.title = `Esta oferta custa ${game.arpCost.toLocaleString('pt-BR')} pontos ARP no Alienware Arena`;
+    } else {
+      arpChip.className = 'meta-chip chip-arp-free';
+      arpChip.textContent = '0 ARP · Grátis';
+      arpChip.title = 'Esta oferta não consome pontos ARP';
+    }
+    badgesRow.append(arpChip);
+
+    if (typeof game.requiredTier === 'number' && game.requiredTier > 1) {
+      const tierChip = document.createElement('span');
+      tierChip.className = 'meta-chip';
+      tierChip.textContent = `Tier ${game.requiredTier}+`;
+      badgesRow.append(tierChip);
+    }
+  } else {
+    const costLabel = game.pointsNote || (game.arpCost ? `${game.arpCost} ARP` : '');
+    if (costLabel) {
+      const costChip = document.createElement('span');
+      costChip.className = 'meta-chip chip-cost';
+      costChip.textContent = costLabel;
+      badgesRow.append(costChip);
+    }
+  }
+
+  info.append(badgesRow);
+
+  const meta = document.createElement('div');
+  meta.className = 'game-meta';
+
+  const storeTag = document.createElement('span');
+  storeTag.className = 'store-tag';
+  storeTag.textContent = STORE_LABELS[game.store];
+
+  const sep1 = document.createElement('span');
+  sep1.className = 'meta-sep';
+  sep1.textContent = '·';
+
+  const statePill = document.createElement('span');
+  statePill.className = `state-pill state-${game.status}`;
+  const stateDot = document.createElement('span');
+  stateDot.className = 'state-dot';
+  const stateText = document.createElement('span');
+  stateText.textContent = statusLabel(game.status);
+  statePill.append(stateDot, stateText);
+
+  meta.append(storeTag, sep1, statePill);
+
+  if (typeof game.keysLeft === 'number') {
+    const sepKeys = document.createElement('span');
+    sepKeys.className = 'meta-sep';
+    sepKeys.textContent = '·';
+    const keysSpan = document.createElement('span');
+    keysSpan.textContent =
+      game.keysLeft > 0 ? `${game.keysLeft.toLocaleString('pt-BR')} chaves` : 'Esgotado';
+    meta.append(sepKeys, keysSpan);
+  }
+
+  const endFormatted = formatEndDate(game.endDate);
+  if (endFormatted) {
+    const sep2 = document.createElement('span');
+    sep2.className = 'meta-sep';
+    sep2.textContent = '·';
+    const dateSpan = document.createElement('span');
+    dateSpan.textContent = `Até ${endFormatted}`;
+    meta.append(sep2, dateSpan);
+  }
+
+  info.append(meta);
+
+  const actions = document.createElement('div');
+  actions.className = 'game-actions';
+
+  if (game.status === 'available') {
+    const claimBtn = document.createElement('button');
+    claimBtn.className = 'btn-solid compact';
+    if (game.store === 'alienware' && typeof game.arpCost === 'number' && game.arpCost > 0) {
+      claimBtn.textContent = `Resgatar · ${game.arpCost} ARP`;
+      claimBtn.title = `Autorizar e gastar ${game.arpCost} ARP para resgatar esta chave`;
+    } else {
+      claimBtn.textContent = 'Resgatar';
+    }
+    claimBtn.onclick = async () => {
+      claimBtn.disabled = true;
+      claimBtn.textContent = 'Abrindo';
+      await chrome.runtime.sendMessage({
+        target: 'background',
+        action: 'claimSingleGame',
+        gameId: game.id,
+      });
+    };
+    actions.append(claimBtn);
+  }
+
+  const safeGameUrl = sanitizeStoreExternalUrl(game.url, game.store, STORE_LOGIN_URLS[game.store]);
+  const openLink = document.createElement('a');
+  openLink.className = 'btn-outline compact';
+  openLink.href = safeGameUrl;
+  openLink.target = '_blank';
+  openLink.rel = 'noopener noreferrer';
+  openLink.textContent = 'Abrir';
+  actions.append(openLink);
+
+  card.append(img, info, actions);
+  return card;
+}
+
+function renderGames(state: ExtensionState): void {
+  const list = document.getElementById('games-list')!;
+  const q = searchQuery.trim().toLowerCase();
+
+  const filtered = state.games.filter((g) => {
+    if (currentFilter !== 'all' && g.store !== currentFilter) return false;
+    if (!matchesSubfilters(g)) return false;
+    if (
+      q &&
+      !g.title.toLowerCase().includes(q) &&
+      !(g.platformLabel ?? '').toLowerCase().includes(q) &&
+      !(g.subtitle ?? '').toLowerCase().includes(q) &&
+      !STORE_LABELS[g.store].toLowerCase().includes(q)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    list.replaceChildren();
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent =
+      q || currentKindFilter !== 'all' || currentPlatFilter !== 'all'
+        ? 'Nenhuma oferta corresponde aos filtros selecionados'
+        : currentFilter !== 'all'
+          ? `Nenhuma oferta ativa em ${STORE_LABELS[currentFilter]} neste momento`
+          : 'Nenhum jogo listado no momento. Clique em Verificar para consultar as lojas';
+    list.append(empty);
+    return;
+  }
+
+  const statusOrder: Record<FreeGame['status'], number> = {
+    available: 0,
+    claimed: 1,
+    unavailable: 2,
+    upcoming: 3,
+  };
+  const kindOrder: Record<ItemKind, number> = {
+    game: 0,
+    playtest: 1,
+    dlc: 2,
+  };
+
+  const current = filtered
+    .filter((g) => g.status !== 'upcoming')
+    .sort((a, b) => {
+      if (statusOrder[a.status] !== statusOrder[b.status]) {
+        return statusOrder[a.status] - statusOrder[b.status];
+      }
+      const ka = kindOrder[a.itemKind ?? 'game'];
+      const kb = kindOrder[b.itemKind ?? 'game'];
+      if (ka !== kb) return ka - kb;
+      if (Boolean(a.isNew) !== Boolean(b.isNew)) {
+        return a.isNew ? -1 : 1;
+      }
+      return 0;
+    });
+  const upcoming = filtered.filter((g) => g.status === 'upcoming');
+
+  list.replaceChildren();
+  for (const game of current) {
+    list.append(createGameCard(game));
+  }
+
+  if (upcoming.length > 0) {
+    const header = document.createElement('div');
+    header.className = 'upcoming-header';
+    const label = document.createElement('span');
+    label.textContent = `Em breve (${upcoming.length})`;
+    const toggleBtn = document.createElement('button');
+    toggleBtn.className = 'btn-outline compact';
+    toggleBtn.textContent = hideUpcoming ? 'Mostrar' : 'Ocultar';
+    toggleBtn.onclick = () => {
+      hideUpcoming = !hideUpcoming;
+      void saveUiState();
+      void render();
+    };
+    header.append(label, toggleBtn);
+    list.append(header);
+
+    if (!hideUpcoming) {
+      for (const game of upcoming) {
+        list.append(createGameCard(game));
+      }
+    }
+  }
+}
+
+const revealedKeyIds = new Set<string>();
+
+function renderKeys(state: ExtensionState): void {
+  const list = document.getElementById('keys-list')!;
+  list.replaceChildren();
+
+  if (state.savedKeys.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'Nenhuma chave capturada ainda';
+    list.append(empty);
+    return;
+  }
+
+  for (const item of state.savedKeys) {
+    const card = document.createElement('div');
+    card.className =
+      highlightedItemId && highlightedItemId === item.id
+        ? 'key-card is-highlighted'
+        : 'key-card';
+    card.dataset.keyId = item.id;
+
+    const left = document.createElement('div');
+    left.className = 'game-info';
+
+    const title = document.createElement('div');
+    title.className = 'game-title';
+    title.textContent = `${item.title} · ${STORE_LABELS[item.store]}`;
+
+    const isRevealed = item.redeemed || revealedKeyIds.has(item.id);
+    const code = document.createElement('button');
+    code.type = 'button';
+    code.className = 'key-code';
+    code.textContent = isRevealed ? item.code : maskSerialCode(item.code);
+    code.title = item.redeemed
+      ? 'Chave já ativada'
+      : isRevealed
+        ? 'Clique para ocultar o código na tela'
+        : 'Código protegido contra captura de tela — clique para revelar';
+    if (!item.redeemed) {
+      code.onclick = () => {
+        if (revealedKeyIds.has(item.id)) {
+          revealedKeyIds.delete(item.id);
+          code.textContent = maskSerialCode(item.code);
+        } else {
+          revealedKeyIds.add(item.id);
+          code.textContent = item.code;
+        }
+      };
+    }
+
+    const metaLine = document.createElement('div');
+    metaLine.className = 'key-meta-line';
+
+    const platBadge = document.createElement('span');
+    platBadge.className = `meta-chip${item.kind === 'steam' ? ' chip-steam' : ''}`;
+    platBadge.textContent =
+      item.platformLabel ??
+      (item.kind === 'steam' ? 'Steam' : item.kind === 'gog' ? 'GOG' : 'Site / In-Game');
+
+    const dot = document.createElement('span');
+    dot.className = `status-dot ${item.redeemed ? 'dot-logged_in' : 'dot-unknown'}`;
+    const stateSpan = document.createElement('span');
+    stateSpan.textContent = item.note
+      ? item.note
+      : item.redeemed
+        ? 'Ativada'
+        : item.kind === 'generic'
+          ? 'Resgate manual no jogo/site'
+          : 'Pendente de ativação';
+    metaLine.append(platBadge, dot, stateSpan);
+
+    left.append(title, code, metaLine);
+
+    const actions = document.createElement('div');
+    actions.className = 'game-actions';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'btn-solid compact';
+    copyBtn.textContent = 'Copiar';
+    copyBtn.onclick = async () => {
+      await navigator.clipboard.writeText(item.code).catch(() => undefined);
+      copyBtn.textContent = 'Copiado';
+      setTimeout(() => {
+        copyBtn.textContent = 'Copiar';
+      }, 1500);
+    };
+    actions.append(copyBtn);
+
+    if (!item.redeemed && (item.kind === 'steam' || item.kind === 'gog')) {
+      const targetPlatform: 'steam' | 'gog' = item.kind;
+      const redeemBtn = document.createElement('button');
+      redeemBtn.className = 'btn-outline compact';
+      redeemBtn.textContent = targetPlatform === 'gog' ? 'Ativar GOG' : 'Ativar Steam';
+      redeemBtn.onclick = async () => {
+        redeemBtn.disabled = true;
+        redeemBtn.textContent = 'Ativando';
+        await chrome.runtime.sendMessage({
+          target: 'background',
+          action: 'redeemSavedKey',
+          keyId: item.id,
+          targetPlatform,
+        });
+      };
+      actions.append(redeemBtn);
+    } else if (item.url) {
+      const safeKeyUrl = sanitizeStoreExternalUrl(item.url, item.store, '');
+      if (safeKeyUrl) {
+        const siteLink = document.createElement('a');
+        siteLink.className = 'btn-outline compact';
+        siteLink.href = safeKeyUrl;
+        siteLink.target = '_blank';
+        siteLink.rel = 'noopener noreferrer';
+        siteLink.textContent = 'Instruções';
+        actions.append(siteLink);
+      }
+    }
+
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'btn-outline compact';
+    removeBtn.textContent = 'Remover';
+    removeBtn.onclick = async () => {
+      await chrome.runtime.sendMessage({
+        target: 'background',
+        action: 'removeSavedKey',
+        keyId: item.id,
+      });
+    };
+    actions.append(removeBtn);
+
+    card.append(left, actions);
+    list.append(card);
+  }
+}
+
+function renderStoresAndAutomation(state: ExtensionState): void {
+  const autoClaimEl = document.getElementById('opt-autoclaim') as HTMLInputElement;
+  const claimDlcsEl = document.getElementById('opt-claim-dlcs') as HTMLInputElement;
+  const claimPlaytestsEl = document.getElementById('opt-claim-playtests') as HTMLInputElement;
+  const onlySteamEl = document.getElementById('opt-only-steam') as HTMLInputElement;
+  const autoRedeemEl = document.getElementById('opt-autoredeem-keys') as HTMLInputElement;
+  const notifEl = document.getElementById('opt-notifications') as HTMLInputElement;
+  const freqEl = document.getElementById('opt-frequency') as HTMLSelectElement;
+  const dailyHourEl = document.getElementById('opt-daily-hour') as HTMLSelectElement;
+  const awaAutoClaimEl = document.getElementById('opt-alienware-autoclaim') as HTMLInputElement;
+  const awaMaxArpEl = document.getElementById('opt-alienware-max-arp') as HTMLSelectElement;
+  const awaQuestsEl = document.getElementById('opt-alienware-quests') as HTMLInputElement;
+  const wheelEl = document.getElementById('opt-indiegala-wheel') as HTMLInputElement;
+  const reviewEl = document.getElementById('opt-steam-review') as HTMLSelectElement;
+  const epicSalesEl = document.getElementById('opt-epic-sales') as HTMLInputElement;
+  const epicAndroidEl = document.getElementById('opt-epic-android') as HTMLInputElement;
+  const epicIosEl = document.getElementById('opt-epic-ios') as HTMLInputElement;
+
+  autoClaimEl.checked = state.settings.autoClaim;
+  claimDlcsEl.checked = state.settings.claimDlcs;
+  claimPlaytestsEl.checked = state.settings.claimPlaytests;
+  onlySteamEl.checked = state.settings.onlySteamThirdParty;
+  autoRedeemEl.checked = state.settings.autoRedeemKeys;
+  notifEl.checked = state.settings.notifications;
+  freqEl.value = state.settings.frequency;
+  dailyHourEl.classList.toggle('hidden', state.settings.frequency !== '24h');
+  dailyHourEl.value = String(state.settings.dailyHour ?? 18);
+  awaAutoClaimEl.checked = state.settings.alienwareAutoClaim;
+  awaMaxArpEl.value = String(state.settings.alienwareMaxArp ?? 0);
+  awaMaxArpEl.disabled = !state.settings.alienwareAutoClaim;
+  awaQuestsEl.checked = state.settings.alienwareQuests;
+  wheelEl.checked = state.settings.indiegalaWheel;
+  reviewEl.value =
+    state.settings.steamMinReview === null ? 'any' : String(state.settings.steamMinReview);
+  epicSalesEl.checked = state.settings.epicSales100;
+  epicAndroidEl.checked = state.settings.epicAndroid;
+  epicIosEl.checked = state.settings.epicIos;
+
+  const grid = document.getElementById('stores-grid')!;
+  grid.replaceChildren();
+
+  for (const store of STORE_IDS) {
+    const health = state.health[store];
+    const storeAvail = state.games.filter(
+      (g) => g.store === store && g.status === 'available',
+    ).length;
+
+    const card = document.createElement('div');
+    card.className = 'store-card';
+
+    const top = document.createElement('div');
+    top.className = 'store-card-top';
+
+    const tile = document.createElement('div');
+    tile.className = 'icon-tile';
+    tile.textContent = STORE_MONOGLYPHS[store];
+
+    const switchLabel = document.createElement('label');
+    switchLabel.className = 'switch';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = state.settings.stores[store];
+    input.onchange = () => {
+      if (input.checked && chrome.permissions?.request) {
+        void chrome.permissions
+          .request({ origins: [...STORE_REQUIRED_ORIGINS[store]] })
+          .catch(() => undefined);
+      }
+      void updateState((s) => {
+        s.settings.stores[store] = input.checked;
+      });
+    };
+    const slider = document.createElement('span');
+    slider.className = 'slider';
+    switchLabel.append(input, slider);
+
+    top.append(tile, switchLabel);
+
+    const body = document.createElement('div');
+    const title = document.createElement('div');
+    title.className = 'store-card-title';
+    title.textContent = STORE_LABELS[store];
+
+    const status = document.createElement('div');
+    status.className = 'store-card-status';
+    const dot = document.createElement('span');
+    dot.className = `status-dot dot-${health.login}`;
+    const statusText = document.createElement('span');
+
+    const statusParts = [loginStatusText(health.login)];
+    if (health.accountInfo) statusParts.push(health.accountInfo);
+    if (storeAvail > 0) {
+      statusParts.push(`${storeAvail} ${storeAvail === 1 ? 'disponível' : 'disponíveis'}`);
+    }
+    statusText.textContent = statusParts.join(' · ');
+    status.append(dot, statusText);
+
+    body.append(title, status);
+
+    const footer = document.createElement('div');
+    footer.className = 'store-card-footer';
+    const loginBtn = document.createElement('a');
+    loginBtn.className = 'btn-outline compact';
+    loginBtn.href = STORE_LOGIN_URLS[store];
+    loginBtn.target = '_blank';
+    loginBtn.rel = 'noopener noreferrer';
+    loginBtn.textContent = health.login === 'logged_in' ? 'Abrir loja' : 'Conectar';
+    footer.append(loginBtn);
+
+    card.append(top, body, footer);
+    grid.append(card);
+  }
+}
+
+function renderHistory(state: ExtensionState): void {
+  const container = document.getElementById('activity-list')!;
+  container.replaceChildren();
+
+  if (state.activity.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'Nenhum evento registrado ainda';
+    container.append(empty);
+    return;
+  }
+
+  for (const item of state.activity) {
+    const el = document.createElement('div');
+    el.className = 'activity-item';
+    const time = new Date(item.timestamp).toLocaleTimeString('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const storeName = item.store === 'system' ? 'Sistema' : STORE_LABELS[item.store];
+
+    const top = document.createElement('div');
+    top.className = 'activity-top';
+    const storeSpan = document.createElement('span');
+    storeSpan.className = 'activity-store';
+    storeSpan.textContent = storeName;
+    const timeSpan = document.createElement('span');
+    timeSpan.textContent = time;
+    top.append(storeSpan, timeSpan);
+
+    const msgDiv = document.createElement('div');
+    msgDiv.textContent = item.message;
+
+    el.append(top, msgDiv);
+    container.append(el);
+  }
+}
+
+let isRendering = false;
+let pendingRenderOptions: { restoreSavedScroll?: boolean } | null = null;
+
+async function render(options: { restoreSavedScroll?: boolean } = {}): Promise<void> {
+  if (isRendering) {
+    pendingRenderOptions = {
+      restoreSavedScroll: Boolean(
+        pendingRenderOptions?.restoreSavedScroll || options.restoreSavedScroll,
+      ),
+    };
+    return;
+  }
+
+  isRendering = true;
+  try {
+    const mainScroll = document.querySelector<HTMLElement>('.main-scroll')!;
+    const scrollKey = currentScrollKey();
+    const targetScrollTop = options.restoreSavedScroll
+      ? (scrollMap[scrollKey] ?? 0)
+      : mainScroll.scrollTop;
+
+    const state = await loadState();
+    const permStatus = await getMissingStorePermissions(state.settings.stores);
+    cachedMissingStores = permStatus.missingStores;
+    cachedMissingOrigins = permStatus.missingOrigins;
+    isRestoringScroll = true;
+
+    syncActiveTabDom();
+
+    const liveStep = state.activity[0]?.message;
+    const eyebrowEl = document.getElementById('last-check')!;
+    eyebrowEl.textContent = state.isChecking
+      ? liveStep
+        ? `Em execução · ${liveStep}`
+        : 'Verificando lojas ativas...'
+      : formatRelativeTime(state.lastCheckAt);
+    eyebrowEl.title = eyebrowEl.textContent;
+
+    document.getElementById('claimed-counter')!.textContent = `${state.totalClaimed} resgatados`;
+
+    const availCount = state.games.filter((g) => g.status === 'available').length;
+    document.getElementById('nav-count-games')!.textContent = String(availCount);
+    document.getElementById('nav-count-keys')!.textContent = String(state.savedKeys.length);
+
+    const checkBtn = document.getElementById('btn-check-now') as HTMLButtonElement;
+    const claimAllBtn = document.getElementById('btn-claim-all') as HTMLButtonElement;
+    checkBtn.disabled = state.isChecking;
+    claimAllBtn.disabled = state.isChecking;
+    checkBtn.textContent = state.isChecking ? 'Verificando' : 'Verificar';
+
+    document.getElementById('search-box-wrap')!.classList.toggle('hidden', currentTab !== 'games');
+    document.getElementById('view-title')!.textContent = VIEW_TITLES[currentTab] ?? 'Jogos';
+
+    renderSidebarStores(state);
+    renderFilterBars(state);
+    renderAlerts(state);
+    renderGames(state);
+    renderKeys(state);
+    renderStoresAndAutomation(state);
+    renderHistory(state);
+
+    mainScroll.scrollTop = targetScrollTop;
+    requestAnimationFrame(() => {
+      mainScroll.scrollTop = targetScrollTop;
+      isRestoringScroll = false;
+    });
+  } finally {
+    isRendering = false;
+    if (pendingRenderOptions) {
+      const nextOpts = pendingRenderOptions;
+      pendingRenderOptions = null;
+      void render(nextOpts);
+    }
+  }
+}
+
+function setupListeners(): void {
+  const mainScroll = document.querySelector<HTMLElement>('.main-scroll')!;
+  mainScroll.addEventListener(
+    'scroll',
+    () => {
+      if (isRestoringScroll) return;
+      scrollMap[currentScrollKey()] = Math.round(mainScroll.scrollTop);
+      scheduleSaveUiState();
+    },
+    { passive: true },
+  );
+
+  const flushUiState = () => {
+    if (!isRestoringScroll) {
+      scrollMap[currentScrollKey()] = Math.round(mainScroll.scrollTop);
+    }
+    void saveUiState();
+  };
+  window.addEventListener('pagehide', flushUiState);
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      if (scrollSaveTimer !== null) {
+        flushUiState();
+      }
+    },
+    { capture: true },
+  );
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flushUiState();
+    }
+  });
+
+  const isTabMode = new URLSearchParams(location.search).get('mode') === 'tab';
+  const popoutBtn = document.getElementById('btn-popout') as HTMLButtonElement;
+  if (isTabMode) {
+    document.body.classList.add('tab-mode');
+    popoutBtn.classList.add('hidden');
+  } else {
+    popoutBtn.onclick = async () => {
+      flushUiState();
+      await chrome.tabs.create({
+        url: chrome.runtime.getURL('popup/popup.html?mode=tab'),
+        active: true,
+      });
+      window.close();
+    };
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.nav-item').forEach((navBtn) => {
+    navBtn.onclick = () => {
+      const nextTab = navBtn.dataset.tab ?? 'games';
+      if (nextTab === currentTab) return;
+      scrollMap[currentScrollKey()] = Math.round(mainScroll.scrollTop);
+      currentTab = nextTab;
+      syncActiveTabDom();
+      void saveUiState();
+      void render({ restoreSavedScroll: true });
+    };
+  });
+
+  const searchInput = document.getElementById('search-input') as HTMLInputElement;
+  searchInput.value = searchQuery;
+  searchInput.oninput = () => {
+    searchQuery = searchInput.value;
+    scrollMap[currentScrollKey()] = 0;
+    scheduleSaveUiState();
+    void render({ restoreSavedScroll: true });
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement !== searchInput && currentTab === 'games') {
+      e.preventDefault();
+      searchInput.focus();
+    }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.filter-btn').forEach((btn) => {
+    btn.onclick = () => {
+      const nextFilter = (btn.dataset.store as 'all' | StoreId) ?? 'all';
+      if (nextFilter === currentFilter) return;
+      scrollMap[currentScrollKey()] = Math.round(mainScroll.scrollTop);
+      currentFilter = nextFilter;
+      void saveUiState();
+      void render({ restoreSavedScroll: true });
+    };
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.seg-btn[data-kind]').forEach((btn) => {
+    btn.onclick = () => {
+      const nextKind = (btn.dataset.kind as KindFilter) ?? 'all';
+      if (nextKind === currentKindFilter) return;
+      scrollMap[currentScrollKey()] = Math.round(mainScroll.scrollTop);
+      currentKindFilter = nextKind;
+      void saveUiState();
+      void render({ restoreSavedScroll: true });
+    };
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.seg-btn[data-plat]').forEach((btn) => {
+    btn.onclick = () => {
+      const nextPlat = (btn.dataset.plat as PlatFilter) ?? 'all';
+      if (nextPlat === currentPlatFilter) return;
+      scrollMap[currentScrollKey()] = Math.round(mainScroll.scrollTop);
+      currentPlatFilter = nextPlat;
+      void saveUiState();
+      void render({ restoreSavedScroll: true });
+    };
+  });
+
+  document.getElementById('btn-quick-dlc')!.onclick = async () => {
+    await updateState((s) => {
+      s.settings.claimDlcs = !s.settings.claimDlcs;
+    });
+  };
+
+  document.getElementById('btn-quick-arp')!.onclick = async () => {
+    if (currentFilter !== 'alienware') {
+      scrollMap[currentScrollKey()] = Math.round(mainScroll.scrollTop);
+      currentFilter = 'alienware';
+      void saveUiState();
+      await render({ restoreSavedScroll: true });
+      return;
+    }
+    await updateState((s) => {
+      s.settings.alienwareAutoClaim = !s.settings.alienwareAutoClaim;
+    });
+  };
+
+  const gamesAwaAutoEl = document.getElementById('opt-games-awa-autoclaim') as HTMLInputElement;
+  gamesAwaAutoEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.alienwareAutoClaim = gamesAwaAutoEl.checked;
+    });
+  };
+
+  const gamesAwaMaxEl = document.getElementById('opt-games-awa-max-arp') as HTMLSelectElement;
+  gamesAwaMaxEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.alienwareMaxArp = Number(gamesAwaMaxEl.value) || 0;
+    });
+  };
+
+  document.getElementById('btn-check-now')!.onclick = () => {
+    const permReq =
+      cachedMissingOrigins.length > 0 && chrome.permissions?.request
+        ? chrome.permissions.request({ origins: [...cachedMissingOrigins] }).catch(() => false)
+        : Promise.resolve(true);
+
+    void permReq.then(async () => {
+      await chrome.runtime.sendMessage({ target: 'background', action: 'runCheck' });
+      await render();
+    });
+  };
+
+  document.getElementById('btn-claim-all')!.onclick = () => {
+    const permReq =
+      cachedMissingOrigins.length > 0 && chrome.permissions?.request
+        ? chrome.permissions.request({ origins: [...cachedMissingOrigins] }).catch(() => false)
+        : Promise.resolve(true);
+
+    void permReq.then(async () => {
+      await chrome.runtime.sendMessage({
+        target: 'background',
+        action: 'runCheck',
+        forceClaim: true,
+      });
+      await render();
+    });
+  };
+
+  const autoClaimEl = document.getElementById('opt-autoclaim') as HTMLInputElement;
+  autoClaimEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.autoClaim = autoClaimEl.checked;
+    });
+  };
+
+  const claimDlcsEl = document.getElementById('opt-claim-dlcs') as HTMLInputElement;
+  claimDlcsEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.claimDlcs = claimDlcsEl.checked;
+    });
+  };
+
+  const claimPlaytestsEl = document.getElementById('opt-claim-playtests') as HTMLInputElement;
+  claimPlaytestsEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.claimPlaytests = claimPlaytestsEl.checked;
+    });
+  };
+
+  const onlySteamEl = document.getElementById('opt-only-steam') as HTMLInputElement;
+  onlySteamEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.onlySteamThirdParty = onlySteamEl.checked;
+    });
+  };
+
+  const autoRedeemEl = document.getElementById('opt-autoredeem-keys') as HTMLInputElement;
+  autoRedeemEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.autoRedeemKeys = autoRedeemEl.checked;
+    });
+  };
+
+  const notifEl = document.getElementById('opt-notifications') as HTMLInputElement;
+  notifEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.notifications = notifEl.checked;
+    });
+  };
+
+  const freqEl = document.getElementById('opt-frequency') as HTMLSelectElement;
+  const dailyHourEl = document.getElementById('opt-daily-hour') as HTMLSelectElement;
+  for (let h = 0; h < 24; h++) {
+    const opt = document.createElement('option');
+    opt.value = String(h);
+    opt.textContent = `${String(h).padStart(2, '0')}:00`;
+    dailyHourEl.append(opt);
+  }
+  freqEl.onchange = async () => {
+    const freq = freqEl.value as ClaimFrequency;
+    dailyHourEl.classList.toggle('hidden', freq !== '24h');
+    await updateState((s) => {
+      s.settings.frequency = freq;
+    });
+  };
+  dailyHourEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.dailyHour = Number(dailyHourEl.value);
+    });
+  };
+
+  const awaAutoClaimEl = document.getElementById('opt-alienware-autoclaim') as HTMLInputElement;
+  awaAutoClaimEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.alienwareAutoClaim = awaAutoClaimEl.checked;
+    });
+  };
+
+  const awaMaxArpEl = document.getElementById('opt-alienware-max-arp') as HTMLSelectElement;
+  awaMaxArpEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.alienwareMaxArp = Number(awaMaxArpEl.value) || 0;
+    });
+  };
+
+  const awaQuestsEl = document.getElementById('opt-alienware-quests') as HTMLInputElement;
+  awaQuestsEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.alienwareQuests = awaQuestsEl.checked;
+    });
+  };
+
+  const wheelEl = document.getElementById('opt-indiegala-wheel') as HTMLInputElement;
+  wheelEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.indiegalaWheel = wheelEl.checked;
+    });
+  };
+
+  const reviewEl = document.getElementById('opt-steam-review') as HTMLSelectElement;
+  reviewEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.steamMinReview = reviewEl.value === 'any' ? null : Number(reviewEl.value);
+    });
+  };
+
+  const epicSalesEl = document.getElementById('opt-epic-sales') as HTMLInputElement;
+  epicSalesEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.epicSales100 = epicSalesEl.checked;
+    });
+  };
+
+  const epicAndroidEl = document.getElementById('opt-epic-android') as HTMLInputElement;
+  epicAndroidEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.epicAndroid = epicAndroidEl.checked;
+    });
+  };
+
+  const epicIosEl = document.getElementById('opt-epic-ios') as HTMLInputElement;
+  epicIosEl.onchange = async () => {
+    await updateState((s) => {
+      s.settings.epicIos = epicIosEl.checked;
+    });
+  };
+
+  const backupStatus = document.getElementById('backup-status')!;
+  document.getElementById('btn-export-backup')!.onclick = async () => {
+    const json = await exportStateBackup();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const day = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `monkey-grab-backup-${day}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    backupStatus.textContent = 'Backup exportado com sucesso';
+  };
+
+  const fileImport = document.getElementById('file-import-backup') as HTMLInputElement;
+  document.getElementById('btn-import-backup')!.onclick = () => {
+    fileImport.click();
+  };
+  fileImport.onchange = async () => {
+    const file = fileImport.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      await importStateBackup(text);
+      backupStatus.textContent = 'Backup restaurado com sucesso';
+      await render();
+    } catch {
+      backupStatus.textContent = 'Arquivo JSON inválido para restauração';
+    } finally {
+      fileImport.value = '';
+    }
+  };
+
+  document.getElementById('btn-clear-history')!.onclick = async () => {
+    await chrome.runtime.sendMessage({ target: 'background', action: 'clearActivity' });
+    await render();
+  };
+
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'local') return;
+    if (!(STATE_STORAGE_KEY in changes)) return;
+    void render();
+  });
+}
+
+void (async () => {
+  await loadUiState();
+  const deepLinked = applyUrlDeepLinkParams();
+  if (deepLinked) {
+    await saveUiState();
+  }
+  syncActiveTabDom();
+  setupListeners();
+  await render({ restoreSavedScroll: !highlightedItemId });
+  if (highlightedItemId) {
+    const targetCard = document.querySelector<HTMLElement>('.is-highlighted');
+    targetCard?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+})();

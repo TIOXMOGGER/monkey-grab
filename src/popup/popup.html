@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monkey Grab</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand-card" title="Monkey Grab · Catador de Jogos Grátis">
+        <div class="brand-tile" aria-hidden="true">
+          <img src="../icons/icon128.png" alt="" class="brand-logo-img" />
+        </div>
+        <div class="brand-meta">
+          <div class="brand-title">Monkey Grab</div>
+          <div id="claimed-counter" class="brand-sub">0 resgatados</div>
+        </div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-section-label">Painel</div>
+        <nav class="nav-list" role="tablist" aria-label="Seções">
+          <button class="nav-item active" data-tab="games" role="tab" aria-selected="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5" />
+              <rect x="14" y="3" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              <rect x="14" y="14" width="7" height="7" rx="1.5" />
+            </svg>
+            <span>Jogos</span>
+            <span id="nav-count-games" class="nav-count">0</span>
+          </button>
+
+          <button class="nav-item" data-tab="keys" role="tab" aria-selected="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="7.5" cy="15.5" r="4.5" />
+              <path d="m10.8 12.2 9.2-9.2" />
+              <path d="m17 6 3 3" />
+              <path d="m14.5 8.5 2.5 2.5" />
+            </svg>
+            <span>Chaves</span>
+            <span id="nav-count-keys" class="nav-count">0</span>
+          </button>
+
+          <button class="nav-item" data-tab="stores" role="tab" aria-selected="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 9.5 5 4h14l2 5.5" />
+              <path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
+              <path d="M5 12.5V20h14v-7.5" />
+            </svg>
+            <span>Lojas</span>
+          </button>
+
+          <button class="nav-item" data-tab="automation" role="tab" aria-selected="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+            <span>Automação</span>
+          </button>
+
+          <button class="nav-item" data-tab="history" role="tab" aria-selected="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 6h16" />
+              <path d="M4 12h16" />
+              <path d="M4 18h10" />
+            </svg>
+            <span>Histórico</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-stores">
+        <div class="nav-section-label">Conexões</div>
+        <div id="sidebar-stores-list" class="sidebar-stores-list"></div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-titles">
+          <div class="eyebrow" id="last-check">Nunca verificado</div>
+          <h1 id="view-title">Jogos</h1>
+        </div>
+
+        <div class="topbar-controls">
+          <label class="search-box" id="search-box-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input type="search" id="search-input" placeholder="Buscar jogo ou loja" autocomplete="off" />
+            <kbd class="keycap">/</kbd>
+          </label>
+          <button id="btn-claim-all" class="btn-outline" title="Verificar e resgatar ofertas elegíveis agora">Resgatar</button>
+          <button id="btn-check-now" class="btn-solid">Verificar</button>
+          <button id="btn-popout" class="btn-icon" title="Expandir em tela cheia" aria-label="Expandir em tela cheia">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 3h6v6" />
+              <path d="M10 14 21 3" />
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="main-scroll">
+        <div id="alert-box" class="alert-box hidden"></div>
+
+        <section id="tab-games" class="tab-panel active">
+          <div class="filter-toolbar">
+            <div class="filters" role="toolbar" aria-label="Filtrar por loja">
+              <button class="filter-btn active" data-store="all">Todos</button>
+              <button class="filter-btn" data-store="epic">Epic</button>
+              <button class="filter-btn" data-store="steam">Steam</button>
+              <button class="filter-btn" data-store="gog">GOG</button>
+              <button class="filter-btn" data-store="indiegala">IndieGala</button>
+              <button class="filter-btn" data-store="prime">Prime</button>
+              <button class="filter-btn" data-store="alienware">Alienware</button>
+              <button class="filter-btn" data-store="amdgaming">AMD</button>
+            </div>
+
+            <div class="subfilters">
+              <div class="seg-group" role="group" aria-label="Filtrar por tipo">
+                <button class="seg-btn active" data-kind="all">Tudo</button>
+                <button class="seg-btn" data-kind="game">Jogos</button>
+                <button class="seg-btn" data-kind="dlc">DLCs</button>
+                <button class="seg-btn" data-kind="playtest">Playtests</button>
+              </div>
+
+              <div class="seg-group" role="group" aria-label="Filtrar por plataforma de ativação">
+                <button class="seg-btn active" data-plat="all">Qualquer plat.</button>
+                <button class="seg-btn" data-plat="steam">Steam</button>
+                <button class="seg-btn" data-plat="nonsteam">Não-Steam</button>
+              </div>
+
+              <div class="quick-toggles">
+                <button id="btn-quick-arp" class="quick-toggle" title="Abrir opções de compra automática e pontos ARP do Alienware Arena">
+                  <span id="quick-arp-dot" class="status-dot dot-unknown"></span>
+                  <span id="quick-arp-text">Auto-ARP: Só 0 ARP</span>
+                </button>
+
+                <button id="btn-quick-dlc" class="quick-toggle" title="Ativar ou desativar o resgate automático de DLCs e pacotes de itens">
+                  <span id="quick-dlc-dot" class="status-dot dot-unknown"></span>
+                  <span id="quick-dlc-text">Auto-DLC: Não</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="alienware-games-panel" class="awa-games-panel hidden">
+            <div class="awa-games-copy">
+              <div class="awa-games-title-row">
+                <span class="awa-games-title">Alienware Arena · Compra automática por pontos ARP</span>
+                <span id="awa-games-balance" class="meta-chip chip-cost hidden"></span>
+              </div>
+              <div id="awa-games-desc" class="awa-games-desc">
+                Escolha se deseja resgatar automaticamente no Alienware e até quantos pontos ARP gastar.
+              </div>
+            </div>
+
+            <div class="awa-games-controls">
+              <label class="awa-switch-wrap" for="opt-games-awa-autoclaim">
+                <span class="awa-switch-label">Compra automática</span>
+                <span class="switch">
+                  <input type="checkbox" id="opt-games-awa-autoclaim" />
+                  <span class="slider"></span>
+                </span>
+              </label>
+
+              <select id="opt-games-awa-max-arp" class="select compact-select" aria-label="Limite de pontos ARP na compra automática">
+                <option value="0">0 ARP (Não gastar pontos)</option>
+                <option value="50">Até 50 ARP</option>
+                <option value="100">Até 100 ARP</option>
+                <option value="500">Até 500 ARP</option>
+                <option value="1000">Até 1.000 ARP</option>
+                <option value="2000">Até 2.000 ARP</option>
+                <option value="99999">Sem limite de ARP</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="games-list" class="games-list"></div>
+        </section>
+
+        <section id="tab-keys" class="tab-panel">
+          <p class="panel-intro">Seriais capturados em resgates do Prime Gaming, Alienware Arena, IndieGala e AMD Gaming. Chaves Steam e GOG podem ser ativadas direto; códigos in-game abrem o site oficial.</p>
+          <div id="keys-list" class="keys-list"></div>
+        </section>
+
+        <section id="tab-stores" class="tab-panel">
+          <div id="stores-grid" class="stores-grid"></div>
+
+          <div class="surface-block">
+            <div class="block-header">
+              <span class="block-title">Opções específicas por loja</span>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Alienware Arena · Compra automática</div>
+                <div class="setting-desc">Quando desativado, o Alienware apenas lista os jogos e seus custos em ARP para você escolher manualmente na página Jogos</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="opt-alienware-autoclaim" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Alienware Arena · Limite de gasto automático de ARP</div>
+                <div class="setting-desc">Controla quantos pontos ARP um resgate automático pode gastar (cliques manuais no card sempre confirmam)</div>
+              </div>
+              <select id="opt-alienware-max-arp" class="select">
+                <option value="0">0 ARP (Não gastar pontos)</option>
+                <option value="50">Até 50 ARP</option>
+                <option value="100">Até 100 ARP</option>
+                <option value="500">Até 500 ARP</option>
+                <option value="1000">Até 1.000 ARP</option>
+                <option value="2000">Até 2.000 ARP</option>
+                <option value="99999">Sem limite de ARP</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Alienware Arena · Recompensas diárias e semanais (ARP)</div>
+                <div class="setting-desc">Coleta pontos ARP de login consecutivo, calendário promocional, tempo no site e missões rápidas</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="opt-alienware-quests" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">IndieGala · Wheel of Fortune</div>
+                <div class="setting-desc">Gira automaticamente a roleta diária e extrai chaves Steam ganhas em G. Giveaway</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="opt-indiegala-wheel" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Steam · Nota mínima de avaliações</div>
+                <div class="setting-desc">Pula jogos grátis na Steam abaixo da aprovação escolhida</div>
+              </div>
+              <select id="opt-steam-review" class="select">
+                <option value="any">Qualquer nota</option>
+                <option value="70">70%+ · Positivas</option>
+                <option value="80">80%+ · Muito positivas</option>
+                <option value="90">90%+ · Extremamente</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Epic Games · Promoções -100% na loja</div>
+                <div class="setting-desc">Busca jogos pagos em oferta temporária gratuita além dos jogos semanais</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="opt-epic-sales" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Epic Games · Jogos grátis Android</div>
+                <div class="setting-desc">Inclui o jogo mobile semanal da Epic Games Store</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="opt-epic-android" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Epic Games · Jogos grátis iPhone e iPad (UE)</div>
+                <div class="setting-desc">Disponível apenas para contas registradas na União Europeia</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="opt-epic-ios" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-automation" class="tab-panel">
+          <div class="surface-block">
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Resgate automático</div>
+                <div class="setting-desc">Quando desativado, a extensão apenas lista e notifica as ofertas encontradas</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="opt-autoclaim" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Resgatar DLCs e pacotes de itens</div>
+                <div class="setting-desc">Inclui DLCs (-100% na Steam/Epic) e códigos de bônus/itens in-game (ex.: World of Warships, Dead by Daylight)</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="opt-claim-dlcs" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Resgatar Playtests e Betas</div>
+                <div class="setting-desc">Inclui chaves de acesso antecipado e playtests (ex.: Nightholme Playtest na Steam)</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="opt-claim-playtests" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Apenas chaves Steam e GOG em sites externos</div>
+                <div class="setting-desc">No Alienware, AMD Gaming e Prime, pula códigos que não sejam ativáveis na Steam ou GOG</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="opt-only-steam" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Ativar chaves automaticamente na Steam e GOG</div>
+                <div class="setting-desc">Envia apenas seriais confirmados como Steam ou GOG para ativação na conta</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="opt-autoredeem-keys" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Notificações do sistema</div>
+                <div class="setting-desc">Exibe aviso quando novas ofertas são detectadas, resgatadas ou exigem verificação</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="opt-notifications" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Frequência de verificação</div>
+                <div class="setting-desc">Ofertas com falha ou ARP pendente aguardam 12 h antes de nova tentativa automática</div>
+              </div>
+              <div class="freq-controls">
+                <select id="opt-frequency" class="select">
+                  <option value="startup">Ao iniciar</option>
+                  <option value="1h">A cada 1 hora</option>
+                  <option value="6h">A cada 6 horas</option>
+                  <option value="12h">A cada 12 horas</option>
+                  <option value="24h">1 vez por dia</option>
+                </select>
+                <select id="opt-daily-hour" class="select hidden" title="Horário diário"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="surface-block backup-block">
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label">Backup local</div>
+                <div id="backup-status" class="setting-desc">Exporte ou restaure suas chaves salvas, histórico e configurações em JSON</div>
+              </div>
+              <div class="game-actions">
+                <button id="btn-export-backup" class="btn-outline compact">Exportar</button>
+                <button id="btn-import-backup" class="btn-solid compact">Importar</button>
+                <input type="file" id="file-import-backup" class="hidden" accept="application/json,.json" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-history" class="tab-panel">
+          <div class="section-bar">
+            <span class="setting-desc">Registro local das últimas verificações e resgates</span>
+            <button id="btn-clear-history" class="btn-outline compact">Limpar</button>
+          </div>
+          <div id="activity-list" class="activity-list"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
