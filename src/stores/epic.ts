@@ -1,3 +1,4 @@
+import { classifyGameGenres } from '../shared/genres';
 import type { FreeGame, ItemKind } from '../shared/types';
 
 export const EPIC_API_URL =
@@ -12,8 +13,9 @@ const EPIC_FREE_SALES_QUERY = `query searchStoreQuery($count: Int, $start: Int, 
   Catalog {
     searchStore(onSale: true, priceRange: "[0, 0]", count: $count, start: $start, sortBy: "currentPrice", sortDir: "ASC", country: $country) {
       elements {
-        id title offerType productSlug
+        id title description offerType productSlug
         categories { path }
+        tags { id name }
         offerMappings { pageSlug pageType }
         catalogNs { mappings(pageType: "productHome") { pageSlug } }
         keyImages { type url }
@@ -37,9 +39,11 @@ export interface EpicPromoOffer {
 export interface EpicElement {
   id?: string;
   title?: string;
+  description?: string;
   offerType?: string;
   productSlug?: string | null;
   categories?: Array<{ path?: string }>;
+  tags?: Array<{ id?: string | number; name?: string }>;
   keyImages?: Array<{ type?: string; url?: string }>;
   price?: {
     totalPrice?: {
@@ -146,11 +150,21 @@ function formatEpicElement(
     (Array.isArray(el.categories) && el.categories.some((c) => c?.path === 'addons'));
   const itemKind: ItemKind = isDlc ? 'dlc' : 'game';
   const cleanTitle = (el.title ?? 'Jogo Epic').trim();
+  const epicTagIds = (el.tags ?? [])
+    .map((t) => t?.id)
+    .filter((tid): tid is string | number => tid !== undefined && tid !== null);
+  const tagNames = (el.tags ?? []).map((t) => t?.name);
+  const catPaths = (el.categories ?? []).map((c) => c?.path);
+  const genres = classifyGameGenres({
+    epicTagIds,
+    texts: [cleanTitle, el.description, ...tagNames, ...catPaths],
+  });
 
   return {
     id,
     title: cleanTitle,
     itemKind,
+    ...(genres.length > 0 ? { genres } : {}),
     redeemPlatform: 'epic',
     platformLabel: 'Epic',
     subtitle: isDlc ? 'Epic Games · DLC / Add-on' : 'Epic Games · Jogo completo',

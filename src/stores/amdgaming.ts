@@ -1,3 +1,4 @@
+import { classifyGameGenres } from '../shared/genres';
 import { assertTrustedCookieResponse } from '../shared/security';
 import type { FreeGame, ItemKind, LoginStatus, RedeemPlatform } from '../shared/types';
 
@@ -182,10 +183,15 @@ export function parseAmdPromotionsPayload(
       Boolean,
     );
 
+    const genres = classifyGameGenres({
+      texts: [title, h2Sub, stripTags(item.content ?? ''), slug.replace(/[-_]+/g, ' ')],
+    });
+
     games.push({
       id,
       title,
       itemKind,
+      ...(genres.length > 0 ? { genres } : {}),
       redeemPlatform,
       platformLabel,
       pointsNote,

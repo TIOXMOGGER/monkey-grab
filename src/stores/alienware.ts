@@ -1,3 +1,4 @@
+import { classifyGameGenres } from '../shared/genres';
 import { assertTrustedCookieResponse } from '../shared/security';
 import type { FreeGame, ItemKind, LoginStatus, RedeemPlatform } from '../shared/types';
 
@@ -199,10 +200,14 @@ export function parseAlienwareEsiPayload(
       itemKind === 'playtest' ? 'Playtest' : itemKind === 'dlc' ? 'DLC / Item' : 'Jogo completo';
 
     const image = (item.image ?? '').trim();
+    const genres = classifyGameGenres({
+      texts: [title, stripHtml(description), item.subtitle, item.contentType],
+    });
     games.push({
       id,
       title,
       itemKind,
+      ...(genres.length > 0 ? { genres } : {}),
       redeemPlatform,
       platformLabel,
       arpCost,

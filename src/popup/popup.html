@@ -140,8 +140,21 @@
             </div>
 
             <div class="subfilters subfilters-secondary">
+              <select id="filter-genre" class="select compact-select" aria-label="Filtrar por categoria do jogo">
+                <option value="all">Categorias</option>
+                <option value="acao">Ação</option>
+                <option value="aventura">Aventura</option>
+                <option value="tiro">Tiro / FPS</option>
+                <option value="rpg">RPG</option>
+                <option value="estrategia">Estratégia</option>
+                <option value="simulacao">Simulação</option>
+                <option value="corrida_esporte">Corrida e Esporte</option>
+                <option value="terror">Terror</option>
+                <option value="puzzle_casual">Puzzle e Casual</option>
+              </select>
+
               <select id="filter-plat" class="select compact-select" aria-label="Filtrar por plataforma de ativação">
-                <option value="all">Qualquer ativação</option>
+                <option value="all">Ativação</option>
                 <option value="steam">Ativa na Steam</option>
                 <option value="gog">Ativa na GOG</option>
                 <option value="epic">Ativa na Epic</option>
@@ -151,7 +164,7 @@
               </select>
 
               <select id="filter-sort" class="select compact-select" aria-label="Ordenar jogos">
-                <option value="priority">Ordem: Disponíveis</option>
+                <option value="priority">Ordem: Padrão</option>
                 <option value="newest">Ordem: Novos</option>
                 <option value="ending_soon">Ordem: Prazo</option>
                 <option value="title_asc">Ordem: Nome (A–Z)</option>
@@ -354,6 +367,14 @@
                 <input type="checkbox" id="opt-claim-playtests" />
                 <span class="slider"></span>
               </label>
+            </div>
+
+            <div class="setting-row setting-row-col">
+              <div class="setting-copy">
+                <div class="setting-label">Categorias de jogos para resgatar</div>
+                <div class="setting-desc">Escolha apenas os estilos que quiser (Ação, Aventura, Tiro, RPG...) ou mantenha Todas ativas</div>
+              </div>
+              <div id="genre-picker-grid" class="genre-picker-grid" role="group" aria-label="Escolher categorias de jogos"></div>
             </div>
 
             <div class="setting-row setting-row-stack">

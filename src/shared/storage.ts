@@ -1,3 +1,4 @@
+import { normalizeAllowedGenres } from './genres';
 import {
   decryptSecretAtRest,
   encryptSecretAtRest,
@@ -38,6 +39,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   indiegalaWheel: true,
   alienwareQuests: true,
   blockedKeywords: [],
+  allowedGenres: [],
   stores: {
     epic: true,
     steam: true,
@@ -240,6 +242,7 @@ function normalizeStateObject(saved: Partial<ExtensionState> | undefined): Exten
           ? saved.settings.alienwareQuests
           : DEFAULT_SETTINGS.alienwareQuests,
       blockedKeywords: parseBlockedKeywords(saved.settings?.blockedKeywords),
+      allowedGenres: normalizeAllowedGenres(saved.settings?.allowedGenres),
       stores: {
         ...DEFAULT_SETTINGS.stores,
         ...saved.settings?.stores,
@@ -250,6 +253,7 @@ function normalizeStateObject(saved: Partial<ExtensionState> | undefined): Exten
           .filter((g) => VALID_STORES.has(g.store as string))
           .map((g) => ({
             ...g,
+            genres: Array.isArray(g.genres) ? normalizeAllowedGenres(g.genres) : undefined,
             url: sanitizeStoreExternalUrl(g.url, g.store, ''),
             imageUrl: sanitizeHttpsImageUrl(g.imageUrl),
           }))

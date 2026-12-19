@@ -13,6 +13,17 @@ export type GameStatus = 'available' | 'claimed' | 'upcoming' | 'unavailable';
 
 export type ItemKind = 'game' | 'dlc' | 'playtest';
 
+export type GameGenre =
+  | 'acao'
+  | 'aventura'
+  | 'tiro'
+  | 'rpg'
+  | 'estrategia'
+  | 'simulacao'
+  | 'corrida_esporte'
+  | 'terror'
+  | 'puzzle_casual';
+
 export type RedeemPlatform =
   | 'steam'
   | 'epic'
@@ -30,6 +41,7 @@ export interface FreeGame {
   imageUrl: string;
   status: GameStatus;
   itemKind?: ItemKind;
+  genres?: GameGenre[];
   redeemPlatform?: RedeemPlatform;
   platformLabel?: string;
   arpCost?: number;
@@ -111,6 +123,7 @@ export interface ExtensionSettings {
   indiegalaWheel: boolean;
   alienwareQuests: boolean;
   blockedKeywords: string[];
+  allowedGenres: GameGenre[];
   stores: {
     epic: boolean;
     steam: boolean;

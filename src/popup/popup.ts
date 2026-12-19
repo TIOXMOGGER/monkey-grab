@@ -1,4 +1,10 @@
 import {
+  GAME_GENRES,
+  GENRE_LABELS,
+  isGameAllowedByGenres,
+  VALID_GAME_GENRES,
+} from '../shared/genres';
+import {
   getMissingStorePermissions,
   STORE_REQUIRED_ORIGINS,
 } from '../shared/permissions';
@@ -19,6 +25,7 @@ import type {
   ClaimFrequency,
   ExtensionState,
   FreeGame,
+  GameGenre,
   ItemKind,
   StoreId,
 } from '../shared/types';
@@ -54,15 +61,24 @@ const FILTER_CHIP_NAMES: Record<'all' | StoreId, string> = {
   amdgaming: 'AMD',
 };
 
-const STORE_MONOGLYPHS: Record<StoreId, string> = {
-  epic: 'EP',
-  steam: 'ST',
-  gog: 'GG',
-  indiegala: 'IG',
-  prime: 'PR',
-  alienware: 'AW',
-  amdgaming: 'AM',
+const STORE_ICON_PATHS: Record<StoreId, string> = {
+  epic: '../icons/stores/epic.svg',
+  steam: '../icons/stores/steam.svg',
+  gog: '../icons/stores/gog.svg',
+  indiegala: '../icons/stores/indiegala.svg',
+  prime: '../icons/stores/prime.svg',
+  alienware: '../icons/stores/alienware.svg',
+  amdgaming: '../icons/stores/amdgaming.svg',
 };
+
+function createStoreIcon(store: StoreId, className: string): HTMLImageElement {
+  const img = document.createElement('img');
+  img.src = STORE_ICON_PATHS[store];
+  img.alt = '';
+  img.className = `${className} store-icon-${store}`;
+  img.decoding = 'async';
+  return img;
+}
 
 const STORE_LOGIN_URLS: Record<StoreId, string> = {
   epic: 'https://store.epicgames.com/en-US/login',
@@ -84,12 +100,14 @@ const VIEW_TITLES: Record<string, string> = {
 
 type StatusFilter = 'all' | 'available' | 'claimed' | 'upcoming' | 'ignored';
 type KindFilter = 'all' | ItemKind;
+type GenreFilter = 'all' | GameGenre;
 type PlatFilter = 'all' | 'steam' | 'gog' | 'epic' | 'amazon' | 'nonsteam' | 'free_only';
 type SortMode = 'priority' | 'newest' | 'ending_soon' | 'title_asc' | 'store';
 
 const VALID_TABS = new Set<string>(['games', 'keys', 'stores', 'automation', 'history']);
 const VALID_STATUSES = new Set<string>(['all', 'available', 'claimed', 'upcoming', 'ignored']);
 const VALID_KINDS = new Set<string>(['all', 'game', 'dlc', 'playtest']);
+const VALID_GENRES = new Set<string>(['all', ...VALID_GAME_GENRES]);
 const VALID_PLATS = new Set<string>(['all', 'steam', 'gog', 'epic', 'amazon', 'nonsteam', 'free_only']);
 const VALID_SORTS = new Set<string>(['priority', 'newest', 'ending_soon', 'title_asc', 'store']);
 
@@ -101,6 +119,7 @@ interface PopupUiState {
   filter: 'all' | StoreId;
   statusFilter: StatusFilter;
   kindFilter: KindFilter;
+  genreFilter: GenreFilter;
   platFilter: PlatFilter;
   sortMode: SortMode;
   search: string;
@@ -113,6 +132,7 @@ let currentTab = 'games';
 let currentFilter: 'all' | StoreId = 'all';
 let currentStatusFilter: StatusFilter = 'all';
 let currentKindFilter: KindFilter = 'all';
+let currentGenreFilter: GenreFilter = 'all';
 let currentPlatFilter: PlatFilter = 'all';
 let currentSortMode: SortMode = 'priority';
 let searchQuery = '';
@@ -127,7 +147,7 @@ let cachedMissingOrigins: string[] = [];
 
 function currentScrollKey(): string {
   return currentTab === 'games'
-    ? `games:${currentFilter}:${currentStatusFilter}:${currentKindFilter}:${currentPlatFilter}:${currentSortMode}`
+    ? `games:${currentFilter}:${currentStatusFilter}:${currentKindFilter}:${currentGenreFilter}:${currentPlatFilter}:${currentSortMode}`
     : currentTab;
 }
 
@@ -137,6 +157,7 @@ function buildUiSnapshot(): PopupUiState {
     filter: currentFilter,
     statusFilter: currentStatusFilter,
     kindFilter: currentKindFilter,
+    genreFilter: currentGenreFilter,
     platFilter: currentPlatFilter,
     sortMode: currentSortMode,
     search: searchQuery,
@@ -185,6 +206,9 @@ async function loadUiState(): Promise<void> {
     if (typeof saved.kindFilter === 'string' && VALID_KINDS.has(saved.kindFilter)) {
       currentKindFilter = saved.kindFilter as KindFilter;
     }
+    if (typeof saved.genreFilter === 'string' && VALID_GENRES.has(saved.genreFilter)) {
+      currentGenreFilter = saved.genreFilter as GenreFilter;
+    }
     if (typeof saved.platFilter === 'string' && VALID_PLATS.has(saved.platFilter)) {
       currentPlatFilter = saved.platFilter as PlatFilter;
     }
@@ -232,6 +256,7 @@ function applyUrlDeepLinkParams(): boolean {
     currentFilter = storeParam as 'all' | StoreId;
     currentStatusFilter = 'all';
     currentKindFilter = 'all';
+    currentGenreFilter = 'all';
     currentPlatFilter = 'all';
     searchQuery = '';
     overridden = true;
@@ -354,6 +379,9 @@ function matchesSubfilters(game: FreeGame, ignoredSet: ReadonlySet<string>): boo
   }
   const kind: ItemKind = game.itemKind ?? 'game';
   if (currentKindFilter !== 'all' && kind !== currentKindFilter) return false;
+  if (currentGenreFilter !== 'all' && !(game.genres ?? []).includes(currentGenreFilter)) {
+    return false;
+  }
   if (!matchesPlatformFilter(game, currentPlatFilter)) return false;
   return true;
 }
@@ -363,6 +391,7 @@ function hasActiveGameFilters(): boolean {
     currentFilter !== 'all' ||
     currentStatusFilter !== 'all' ||
     currentKindFilter !== 'all' ||
+    currentGenreFilter !== 'all' ||
     currentPlatFilter !== 'all' ||
     currentSortMode !== 'priority' ||
     searchQuery.trim().length > 0
@@ -394,10 +423,12 @@ function renderSidebarStores(state: ExtensionState): void {
     const dot = document.createElement('span');
     dot.className = `status-dot dot-${health.login}`;
 
+    const logo = createStoreIcon(store, 'sidebar-store-logo');
+
     const name = document.createElement('span');
     name.textContent = STORE_LABELS[store];
 
-    link.append(dot, name);
+    link.append(dot, logo, name);
     list.append(link);
   }
 }
@@ -418,6 +449,7 @@ function renderFilterBars(state: ExtensionState): void {
         dot.className = 'status-dot dot-logged_out';
         btn.append(dot);
       }
+      btn.append(createStoreIcon(key, 'filter-store-icon'));
     }
 
     const label = document.createElement('span');
@@ -453,6 +485,8 @@ function renderFilterBars(state: ExtensionState): void {
   document.querySelectorAll<HTMLButtonElement>('.seg-btn[data-kind]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.kind === currentKindFilter);
   });
+  const genreSelect = document.getElementById('filter-genre') as HTMLSelectElement | null;
+  if (genreSelect) genreSelect.value = currentGenreFilter;
   const platSelect = document.getElementById('filter-plat') as HTMLSelectElement | null;
   if (platSelect) platSelect.value = currentPlatFilter;
   const sortSelect = document.getElementById('filter-sort') as HTMLSelectElement | null;
@@ -467,7 +501,7 @@ function renderFilterBars(state: ExtensionState): void {
   const dlcDot = document.getElementById('quick-dlc-dot')!;
   const dlcText = document.getElementById('quick-dlc-text')!;
   dlcDot.className = `status-dot ${state.settings.claimDlcs ? 'dot-logged_in' : 'dot-unknown'}`;
-  dlcText.textContent = `Auto-DLC: ${state.settings.claimDlcs ? 'Sim' : 'Não'}`;
+  dlcText.textContent = `DLC: ${state.settings.claimDlcs ? 'Sim' : 'Não'}`;
 
   const arpDot = document.getElementById('quick-arp-dot')!;
   const arpText = document.getElementById('quick-arp-text')!;
@@ -475,16 +509,16 @@ function renderFilterBars(state: ExtensionState): void {
   const maxArp = state.settings.alienwareMaxArp ?? 0;
   if (!awaAuto) {
     arpDot.className = 'status-dot dot-unknown';
-    arpText.textContent = 'Auto-Alienware: Não';
+    arpText.textContent = 'ARP: Off';
   } else if (maxArp <= 0) {
     arpDot.className = 'status-dot dot-logged_in';
-    arpText.textContent = 'Auto-ARP: Só 0 ARP';
+    arpText.textContent = 'ARP: Só 0';
   } else if (maxArp >= 99999) {
     arpDot.className = 'status-dot dot-logged_in';
-    arpText.textContent = 'Auto-ARP: Sem limite';
+    arpText.textContent = 'ARP: Livre';
   } else {
     arpDot.className = 'status-dot dot-logged_in';
-    arpText.textContent = `Auto-ARP: ≤${maxArp.toLocaleString('pt-BR')}`;
+    arpText.textContent = `ARP: ≤${maxArp.toLocaleString('pt-BR')}`;
   }
 
   // 4. Barra de controle Alienware ARP diretamente na página Jogos (visível na seção Alienware)
@@ -714,12 +748,28 @@ function createGameCard(
   kindChip.textContent = kindBadgeLabel(kind);
   badgesRow.append(kindChip);
 
+  for (const genreId of (game.genres ?? []).slice(0, 2)) {
+    const genreLabel = GENRE_LABELS[genreId];
+    if (genreLabel) {
+      const genreChip = document.createElement('span');
+      genreChip.className = 'meta-chip chip-genre';
+      genreChip.textContent = genreLabel;
+      badgesRow.append(genreChip);
+    }
+  }
+
   if (isGameBlockedByKeywords(game.title, state.settings.blockedKeywords)) {
     const blockedChip = document.createElement('span');
     blockedChip.className = 'meta-chip chip-blocked';
     blockedChip.textContent = 'Filtro de título';
     blockedChip.title = 'Pulado no resgate automático pelas palavras ignoradas';
     badgesRow.append(blockedChip);
+  } else if (!isGameAllowedByGenres(game.genres, state.settings.allowedGenres)) {
+    const skipGenreChip = document.createElement('span');
+    skipGenreChip.className = 'meta-chip chip-blocked';
+    skipGenreChip.textContent = 'Fora das categorias';
+    skipGenreChip.title = 'Pulado no resgate automático pelas categorias selecionadas';
+    badgesRow.append(skipGenreChip);
   }
 
   if (game.store === 'alienware') {
@@ -758,7 +808,9 @@ function createGameCard(
 
   const storeTag = document.createElement('span');
   storeTag.className = 'store-tag';
-  storeTag.textContent = STORE_LABELS[game.store];
+  const storeTagName = document.createElement('span');
+  storeTagName.textContent = STORE_LABELS[game.store];
+  storeTag.append(createStoreIcon(game.store, 'store-tag-icon'), storeTagName);
 
   const sep1 = document.createElement('span');
   sep1.className = 'meta-sep';
@@ -915,7 +967,8 @@ function renderGames(state: ExtensionState): void {
       !g.title.toLowerCase().includes(q) &&
       !(g.platformLabel ?? '').toLowerCase().includes(q) &&
       !(g.subtitle ?? '').toLowerCase().includes(q) &&
-      !STORE_LABELS[g.store].toLowerCase().includes(q)
+      !STORE_LABELS[g.store].toLowerCase().includes(q) &&
+      !(g.genres ?? []).some((gen) => (GENRE_LABELS[gen] ?? '').toLowerCase().includes(q))
     ) {
       return false;
     }
@@ -1005,7 +1058,7 @@ function renderKeys(state: ExtensionState): void {
 
     const title = document.createElement('div');
     title.className = 'game-title';
-    title.textContent = `${item.title} · ${STORE_LABELS[item.store]}`;
+    title.textContent = item.title;
 
     const isRevealed = item.redeemed || revealedKeyIds.has(item.id);
     const code = document.createElement('button');
@@ -1032,6 +1085,12 @@ function renderKeys(state: ExtensionState): void {
     const metaLine = document.createElement('div');
     metaLine.className = 'key-meta-line';
 
+    const storeChip = document.createElement('span');
+    storeChip.className = 'store-tag';
+    const storeChipName = document.createElement('span');
+    storeChipName.textContent = STORE_LABELS[item.store];
+    storeChip.append(createStoreIcon(item.store, 'store-tag-icon'), storeChipName);
+
     const platBadge = document.createElement('span');
     platBadge.className = `meta-chip${item.kind === 'steam' ? ' chip-steam' : ''}`;
     platBadge.textContent =
@@ -1048,7 +1107,7 @@ function renderKeys(state: ExtensionState): void {
         : item.kind === 'generic'
           ? 'Resgate manual no jogo/site'
           : 'Pendente de ativação';
-    metaLine.append(platBadge, dot, stateSpan);
+    metaLine.append(storeChip, platBadge, dot, stateSpan);
 
     left.append(title, code, metaLine);
 
@@ -1138,6 +1197,43 @@ function renderStoresAndAutomation(state: ExtensionState): void {
   if (blockedKwEl && document.activeElement !== blockedKwEl) {
     blockedKwEl.value = (state.settings.blockedKeywords ?? []).join(', ');
   }
+
+  const genrePicker = document.getElementById('genre-picker-grid');
+  if (genrePicker) {
+    genrePicker.replaceChildren();
+    const selected = new Set<GameGenre>(state.settings.allowedGenres ?? []);
+
+    const allPill = document.createElement('button');
+    allPill.type = 'button';
+    allPill.className = `genre-pill${selected.size === 0 ? ' active' : ''}`;
+    allPill.textContent = 'Todas';
+    allPill.title = 'Resgatar jogos de qualquer categoria';
+    allPill.onclick = async () => {
+      await updateState((s) => {
+        s.settings.allowedGenres = [];
+      });
+    };
+    genrePicker.append(allPill);
+
+    for (const def of GAME_GENRES) {
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = `genre-pill${selected.has(def.id) ? ' active' : ''}`;
+      pill.textContent = def.label;
+      pill.onclick = async () => {
+        await updateState((s) => {
+          const cur = new Set<GameGenre>(s.settings.allowedGenres ?? []);
+          if (cur.has(def.id)) {
+            cur.delete(def.id);
+          } else {
+            cur.add(def.id);
+          }
+          s.settings.allowedGenres = GAME_GENRES.map((g) => g.id).filter((id) => cur.has(id));
+        });
+      };
+      genrePicker.append(pill);
+    }
+  }
   onlySteamEl.checked = state.settings.onlySteamThirdParty;
   autoRedeemEl.checked = state.settings.autoRedeemKeys;
   notifEl.checked = state.settings.notifications;
@@ -1172,7 +1268,7 @@ function renderStoresAndAutomation(state: ExtensionState): void {
 
     const tile = document.createElement('div');
     tile.className = 'icon-tile';
-    tile.textContent = STORE_MONOGLYPHS[store];
+    tile.append(createStoreIcon(store, 'store-tile-logo'));
 
     const switchLabel = document.createElement('label');
     switchLabel.className = 'switch';
@@ -1455,6 +1551,16 @@ function setupListeners(): void {
     };
   });
 
+  const genreSelect = document.getElementById('filter-genre') as HTMLSelectElement;
+  genreSelect.onchange = () => {
+    const nextGenre = (genreSelect.value as GenreFilter) || 'all';
+    if (nextGenre === currentGenreFilter) return;
+    scrollMap[currentScrollKey()] = Math.round(mainScroll.scrollTop);
+    currentGenreFilter = nextGenre;
+    void saveUiState();
+    void render({ restoreSavedScroll: true });
+  };
+
   const platSelect = document.getElementById('filter-plat') as HTMLSelectElement;
   platSelect.onchange = () => {
     const nextPlat = (platSelect.value as PlatFilter) || 'all';
@@ -1479,6 +1585,7 @@ function setupListeners(): void {
     currentFilter = 'all';
     currentStatusFilter = 'all';
     currentKindFilter = 'all';
+    currentGenreFilter = 'all';
     currentPlatFilter = 'all';
     currentSortMode = 'priority';
     searchQuery = '';

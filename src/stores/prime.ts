@@ -1,3 +1,4 @@
+import { classifyGameGenres } from '../shared/genres';
 import { assertTrustedCookieResponse } from '../shared/security';
 import type { FreeGame, LoginStatus, RedeemPlatform } from '../shared/types';
 
@@ -232,11 +233,13 @@ export function parsePrimeGraphqlResponse(
       ? PLATFORM_REDEEM_MAP[extPlatform]
       : { redeem: 'amazon' as RedeemPlatform, short: 'Amazon' };
     const isDlc = /\b(?:dlc|pack|bundle\s+pack|starter|edition\s+upgrade|loot)\b/i.test(title);
+    const genres = classifyGameGenres({ texts: [title, slugKey.replace(/[-_/]+/g, ' ')] });
 
     games.push({
       id,
       title,
       itemKind: isDlc ? 'dlc' : 'game',
+      ...(genres.length > 0 ? { genres } : {}),
       redeemPlatform: mapped.redeem,
       platformLabel: mapped.short,
       subtitle: `${mapped.short} · ${isDlc ? 'DLC / Conteúdo extra' : 'Jogo completo'}`,

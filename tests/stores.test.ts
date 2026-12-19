@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { extractKeyFromText } from '../src/content/dom';
 import {
+  classifyGameGenres,
+  isGameAllowedByGenres,
+  normalizeAllowedGenres,
+  parseSteamTagIdsAttr,
+} from '../src/shared/genres';
+import {
   buildClaimNotificationTarget,
   buildNewOffersNotificationTarget,
   sanitizeNotificationTarget,
@@ -651,6 +657,28 @@ describe('Captura de chaves e Agendamento', () => {
     expect(isGameBlockedByKeywords('Cyber Adventure — Official Soundtrack', keywords)).toBe(true);
     expect(isGameBlockedByKeywords('Edição Trilha Sonora Digital', ['edicao trilha'])).toBe(true);
     expect(isGameBlockedByKeywords('Hades II', keywords)).toBe(false);
+  });
+
+  it('classifica categorias de jogos (Ação, Aventura, Tiro, RPG...) e filtra gêneros permitidos', () => {
+    expect(parseSteamTagIdsAttr('[19, 1774, 1663]')).toEqual([19, 1774, 1663]);
+    expect(
+      classifyGameGenres({
+        steamTagIds: [19, 1774],
+        texts: ['Tactical FPS Shooter'],
+      }),
+    ).toEqual(['acao', 'tiro', 'estrategia']);
+    expect(
+      classifyGameGenres({
+        epicTagIds: ['1117', '1367'],
+        texts: ['Open-world RPG adventure'],
+      }),
+    ).toEqual(['aventura', 'rpg']);
+
+    const chosen = normalizeAllowedGenres(['tiro', 'acao', 'invalido', 'acao']);
+    expect(chosen).toEqual(['acao', 'tiro']);
+    expect(isGameAllowedByGenres([], [])).toBe(true);
+    expect(isGameAllowedByGenres(['acao', 'rpg'], chosen)).toBe(true);
+    expect(isGameAllowedByGenres(['puzzle_casual'], chosen)).toBe(false);
   });
 });
 

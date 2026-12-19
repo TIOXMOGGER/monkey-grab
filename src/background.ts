@@ -1,3 +1,4 @@
+import { isGameAllowedByGenres } from './shared/genres';
 import {
   buildClaimNotificationTarget,
   buildNewOffersNotificationTarget,
@@ -1193,12 +1194,14 @@ async function runCheck(forceClaim = false): Promise<void> {
 
         const ignoredSet = new Set<string>(latest.ignoredIds ?? []);
         const blockedKw = latest.settings.blockedKeywords ?? [];
+        const allowedGenres = latest.settings.allowedGenres ?? [];
 
         const toClaim = latest.games.filter((g) => {
           if (g.status !== 'available') return false;
           if (!latest.settings.stores[g.store]) return false;
           if (ignoredSet.has(g.id)) return false;
           if (isGameBlockedByKeywords(g.title, blockedKw)) return false;
+          if (!isGameAllowedByGenres(g.genres, allowedGenres)) return false;
           if (!forceClaim && isRetryCoolingDown(latest.claimAttempts, g.id, now)) return false;
 
           // Filtros de preferência: DLCs, Playtests, Somente Steam/GOG em terceiros e Limite ARP Alienware

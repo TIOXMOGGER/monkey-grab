@@ -1,3 +1,4 @@
+import { classifyGameGenres } from '../shared/genres';
 import { assertTrustedCookieResponse } from '../shared/security';
 import type { FreeGame, LoginStatus } from '../shared/types';
 
@@ -95,11 +96,23 @@ export function parseGogGiveawayFromHtml(html: string, now = new Date()): FreeGa
 
   const imageUrl = readStr(product, ['coverHorizontal', 'image', 'coverVertical', 'boxArtImage']);
   const isDlc = /\b(?:dlc|goodies|artbook|soundtrack|upgrade|pack)\b/i.test(title);
+  const rawGogTags = [
+    ...(Array.isArray(product.genres) ? product.genres : []),
+    ...(Array.isArray(product.tags) ? product.tags : []),
+  ].map((entry) => {
+    if (typeof entry === 'string') return entry;
+    const rec = asRecord(entry);
+    return rec ? `${readStr(rec, ['name', 'slug'])}` : '';
+  });
+  const genres = classifyGameGenres({
+    texts: [title, slug.replace(/[_-]+/g, ' '), readStr(product, ['description']), ...rawGogTags],
+  });
 
   return {
     id: `gog:${id}`,
     title,
     itemKind: isDlc ? 'dlc' : 'game',
+    ...(genres.length > 0 ? { genres } : {}),
     redeemPlatform: 'gog',
     platformLabel: 'GOG',
     subtitle: isDlc ? 'GOG · DLC / Pacote extra' : 'GOG · Jogo completo (DRM-Free)',

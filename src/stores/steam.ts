@@ -1,4 +1,5 @@
 import { parse } from 'node-html-parser';
+import { classifyGameGenres, parseSteamTagIdsAttr } from '../shared/genres';
 import { assertTrustedCookieResponse } from '../shared/security';
 import type { FreeGame, ItemKind, LoginStatus } from '../shared/types';
 
@@ -108,11 +109,14 @@ export function parseSteamFreeGames(
       imgEl?.getAttribute('data-lazy')?.trim() ||
       '';
     const imageUrl = rawImg ? new URL(rawImg, 'https://store.steampowered.com').toString() : '';
+    const steamTagIds = parseSteamTagIdsAttr(row.getAttribute('data-ds-tagids'));
+    const genres = classifyGameGenres({ steamTagIds, texts: [title] });
 
     games.push({
       id,
       title,
       itemKind,
+      ...(genres.length > 0 ? { genres } : {}),
       redeemPlatform: 'steam',
       platformLabel: 'Steam',
       subtitle: itemKind === 'dlc' ? 'Steam · DLC (-100%)' : 'Steam · Jogo completo (-100%)',

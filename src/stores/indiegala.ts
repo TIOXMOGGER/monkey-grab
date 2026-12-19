@@ -1,4 +1,5 @@
 import { parse } from 'node-html-parser';
+import { classifyGameGenres } from '../shared/genres';
 import { assertTrustedCookieResponse } from '../shared/security';
 import type { FreeGame, LoginStatus } from '../shared/types';
 
@@ -61,10 +62,12 @@ export function parseIndieGalaFreebies(
     if (!slug || !title || !productId) continue;
 
     const id = `indiegala:${slug}`;
+    const genres = classifyGameGenres({ texts: [title, slug.replace(/[-_]+/g, ' ')] });
     games.push({
       id,
       title,
       itemKind: 'game',
+      ...(genres.length > 0 ? { genres } : {}),
       redeemPlatform: 'drmfree',
       platformLabel: 'DRM-Free',
       subtitle: 'DRM-Free · Jogo completo (IndieGala)',
