@@ -205,6 +205,11 @@ function translateStaticDom(locale: SupportedLocale): void {
     popoutBtn.title = popTitle;
     popoutBtn.setAttribute('aria-label', popTitle);
   }
+
+  const donateBtn = document.getElementById('btn-donate');
+  if (donateBtn) {
+    donateBtn.title = t(locale, 'btnDonateTitle');
+  }
 }
 
 function populateLanguageSelect(locale: SupportedLocale, currentSetting: LanguageSetting): void {
