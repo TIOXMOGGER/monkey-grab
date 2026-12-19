@@ -17,7 +17,9 @@ import {
   classifyKeyFormat,
   DEFAULT_STATE,
   isCheckDue,
+  isGameBlockedByKeywords,
   isRetryCoolingDown,
+  parseBlockedKeywords,
   saveCapturedKey,
 } from '../src/shared/storage';
 import {
@@ -638,6 +640,17 @@ describe('Captura de chaves e Agendamento', () => {
     const todayAfter = new Date(2026, 11, 13, 18, 5).getTime();
     expect(isCheckDue(yesterday, '24h', todayBefore, 18)).toBe(false);
     expect(isCheckDue(yesterday, '24h', todayAfter, 18)).toBe(true);
+  });
+
+  it('normaliza palavras bloqueadas e ignora títulos correspondentes com ou sem acento', () => {
+    const keywords = parseBlockedKeywords(' SoundTrack,  DEMO\nArtbook ; Demo ; TRILHA ');
+    expect(keywords).toEqual(['soundtrack', 'demo', 'artbook', 'trilha']);
+    expect(DEFAULT_STATE.ignoredIds).toEqual([]);
+    expect(DEFAULT_STATE.settings.blockedKeywords).toEqual([]);
+
+    expect(isGameBlockedByKeywords('Cyber Adventure — Official Soundtrack', keywords)).toBe(true);
+    expect(isGameBlockedByKeywords('Edição Trilha Sonora Digital', ['edicao trilha'])).toBe(true);
+    expect(isGameBlockedByKeywords('Hades II', keywords)).toBe(false);
   });
 });
 

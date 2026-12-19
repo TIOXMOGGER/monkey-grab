@@ -37,6 +37,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   epicIos: false,
   indiegalaWheel: true,
   alienwareQuests: true,
+  blockedKeywords: [],
   stores: {
     epic: true,
     steam: true,
@@ -68,6 +69,7 @@ export const DEFAULT_STATE: ExtensionState = {
   savedKeys: [],
   claimedIds: [],
   unavailableIds: [],
+  ignoredIds: [],
   claimAttempts: {},
   totalClaimed: 0,
   lastCheckAt: null,
@@ -88,6 +90,41 @@ const VALID_STORES = new Set<string>([
   'alienware',
   'amdgaming',
 ]);
+
+export function parseBlockedKeywords(raw: string | readonly string[] | undefined | null): string[] {
+  const parts = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.split(/[,;\n]+/)
+      : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const p of parts) {
+    if (typeof p !== 'string') continue;
+    const clean = p.trim().toLowerCase();
+    if (clean.length >= 2 && clean.length <= 48 && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out.slice(0, 40);
+}
+
+function stripDiacritics(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+export function isGameBlockedByKeywords(
+  title: string,
+  keywords: readonly string[] | undefined | null,
+): boolean {
+  if (!title || !keywords || keywords.length === 0) return false;
+  const hay = stripDiacritics(title);
+  return keywords.some((kw) => {
+    const clean = stripDiacritics(kw.trim());
+    return clean.length >= 2 && hay.includes(clean);
+  });
+}
 
 export function classifyKeyFormat(code: string): KeyPlatformKind {
   const clean = code.trim().toUpperCase();
@@ -202,6 +239,7 @@ function normalizeStateObject(saved: Partial<ExtensionState> | undefined): Exten
         typeof saved.settings?.alienwareQuests === 'boolean'
           ? saved.settings.alienwareQuests
           : DEFAULT_SETTINGS.alienwareQuests,
+      blockedKeywords: parseBlockedKeywords(saved.settings?.blockedKeywords),
       stores: {
         ...DEFAULT_SETTINGS.stores,
         ...saved.settings?.stores,
@@ -220,6 +258,9 @@ function normalizeStateObject(saved: Partial<ExtensionState> | undefined): Exten
     savedKeys: normalizeSavedKeys(saved.savedKeys),
     claimedIds: Array.isArray(saved.claimedIds) ? saved.claimedIds : [],
     unavailableIds: Array.isArray(saved.unavailableIds) ? saved.unavailableIds : [],
+    ignoredIds: Array.isArray(saved.ignoredIds)
+      ? saved.ignoredIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
+      : [],
     claimAttempts,
     totalClaimed: typeof saved.totalClaimed === 'number' ? saved.totalClaimed : 0,
     lastCheckAt: typeof saved.lastCheckAt === 'number' ? saved.lastCheckAt : null,

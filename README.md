@@ -24,13 +24,26 @@
 
 ---
 
+## Capturas de tela
+
+<p align="center">
+  <img src="docs/readme/1-jogos.png" alt="Monkey Grab — Aba Jogos e Filtros" width="49%" />
+  <img src="docs/readme/2-chaves.png" alt="Monkey Grab — Aba Chaves Salvas" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/readme/3-lojas.png" alt="Monkey Grab — Aba Lojas Conectadas" width="49%" />
+  <img src="docs/readme/4-automacao.png" alt="Monkey Grab — Aba Automação e Filtros de Título" width="49%" />
+</p>
+
+---
+
 ## Principais recursos
 
 - **Painel compacto e modo tela cheia**: abra pelo ícone da barra do navegador (`760×580`) ou expanda em aba completa com grade responsiva.
+- **Filtros completos de jogos**: filtre por loja, status (**Disponíveis**, **Na conta**, **Em breve**, **Ignorados**), tipo (**Jogos**, **DLCs**, **Playtests**), plataforma de ativação (**Steam**, **GOG**, **Epic**, **Amazon**, **Não-Steam** ou **Só 0 ARP / Grátis**), ordenação (**Disponíveis**, **Novos**, **Prazo**, **Nome A–Z**, **Loja**), busca instantânea, botão **Ignorar** individual em cada oferta e lista de **palavras bloqueadas nos títulos** no resgate automático.
 - **Controle de pontos ARP na página Jogos**: veja exatamente quantos pontos ARP cada oferta do Alienware custa (`0 ARP · Grátis`, `100 ARP`, `1.000 ARP`, `2.000 ARP`) e escolha direto na aba **Jogos** se quer compra automática e até qual limite de ARP gastar.
-- **Filtros rápidos**: separe por loja, tipo de oferta (**Jogos**, **DLCs**, **Playtests**) e plataforma de ativação (**Steam** vs **Não-Steam**), além do botão rápido **Auto-DLC: Sim/Não**.
 - **Notificações clicáveis**: clicar em qualquer notificação do sistema leva direto para a oferta encontrada, para a aba de verificação aberta ou para o cartão destacado na aba **Chaves**.
-- **Aba de Chaves com proteção visual**: códigos ainda não ativados ficam mascarados na tela contra capturas acidentais (clique para revelar ou copiar) e só exibem ativação automática na Steam/GOG quando realmente pertencem a essas lojas.
+- **Aba de Chaves com proteção visual**: códigos ainda não ativados ficam mascarados na tela contra capturas acidentais (`XXXX-•••••-XXXX`, clique para revelar ou copiar) e só exibem ativação automática na Steam/GOG quando pertencem a essas lojas.
 - **Backup local JSON**: exporte e restaure histórico, chaves salvas e preferências a qualquer momento na aba **Automação**.
 
 ---

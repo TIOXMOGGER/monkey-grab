@@ -13,6 +13,7 @@ import {
 import {
   appendActivity,
   isCheckDue,
+  isGameBlockedByKeywords,
   isRetryCoolingDown,
   loadState,
   saveCapturedKey,
@@ -1190,9 +1191,14 @@ async function runCheck(forceClaim = false): Promise<void> {
         let primeInternalQueued = false;
         const verifiedSignedOutThisRun = new Set<StoreId>();
 
+        const ignoredSet = new Set<string>(latest.ignoredIds ?? []);
+        const blockedKw = latest.settings.blockedKeywords ?? [];
+
         const toClaim = latest.games.filter((g) => {
           if (g.status !== 'available') return false;
           if (!latest.settings.stores[g.store]) return false;
+          if (ignoredSet.has(g.id)) return false;
+          if (isGameBlockedByKeywords(g.title, blockedKw)) return false;
           if (!forceClaim && isRetryCoolingDown(latest.claimAttempts, g.id, now)) return false;
 
           // Filtros de preferência: DLCs, Playtests, Somente Steam/GOG em terceiros e Limite ARP Alienware

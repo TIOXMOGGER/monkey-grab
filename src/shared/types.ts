@@ -110,6 +110,7 @@ export interface ExtensionSettings {
   epicIos: boolean;
   indiegalaWheel: boolean;
   alienwareQuests: boolean;
+  blockedKeywords: string[];
   stores: {
     epic: boolean;
     steam: boolean;
@@ -129,6 +130,7 @@ export interface ExtensionState {
   savedKeys: SavedKey[];
   claimedIds: string[];
   unavailableIds: string[];
+  ignoredIds: string[];
   claimAttempts: Record<string, number>;
   totalClaimed: number;
   lastCheckAt: number | null;

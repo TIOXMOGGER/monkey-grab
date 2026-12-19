@@ -123,20 +123,46 @@
             </div>
 
             <div class="subfilters">
+              <div class="seg-group" role="group" aria-label="Filtrar por status">
+                <button class="seg-btn active" data-status="all">Todos</button>
+                <button class="seg-btn" data-status="available">Disponíveis</button>
+                <button class="seg-btn" data-status="claimed">Na conta</button>
+                <button class="seg-btn" data-status="upcoming">Em breve</button>
+                <button class="seg-btn" data-status="ignored" id="btn-status-ignored">Ignorados</button>
+              </div>
+
               <div class="seg-group" role="group" aria-label="Filtrar por tipo">
                 <button class="seg-btn active" data-kind="all">Tudo</button>
                 <button class="seg-btn" data-kind="game">Jogos</button>
                 <button class="seg-btn" data-kind="dlc">DLCs</button>
                 <button class="seg-btn" data-kind="playtest">Playtests</button>
               </div>
+            </div>
 
-              <div class="seg-group" role="group" aria-label="Filtrar por plataforma de ativação">
-                <button class="seg-btn active" data-plat="all">Qualquer plat.</button>
-                <button class="seg-btn" data-plat="steam">Steam</button>
-                <button class="seg-btn" data-plat="nonsteam">Não-Steam</button>
-              </div>
+            <div class="subfilters subfilters-secondary">
+              <select id="filter-plat" class="select compact-select" aria-label="Filtrar por plataforma de ativação">
+                <option value="all">Qualquer ativação</option>
+                <option value="steam">Ativa na Steam</option>
+                <option value="gog">Ativa na GOG</option>
+                <option value="epic">Ativa na Epic</option>
+                <option value="amazon">Amazon / Prime</option>
+                <option value="nonsteam">Não-Steam</option>
+                <option value="free_only">Só 0 ARP / Grátis</option>
+              </select>
+
+              <select id="filter-sort" class="select compact-select" aria-label="Ordenar jogos">
+                <option value="priority">Ordem: Disponíveis</option>
+                <option value="newest">Ordem: Novos</option>
+                <option value="ending_soon">Ordem: Prazo</option>
+                <option value="title_asc">Ordem: Nome (A–Z)</option>
+                <option value="store">Ordem: Loja</option>
+              </select>
 
               <div class="quick-toggles">
+                <button id="btn-reset-filters" class="quick-toggle reset-toggle hidden" title="Restaurar todos os filtros de jogos">
+                  <span>Limpar filtros</span>
+                </button>
+
                 <button id="btn-quick-arp" class="quick-toggle" title="Abrir opções de compra automática e pontos ARP do Alienware Arena">
                   <span id="quick-arp-dot" class="status-dot dot-unknown"></span>
                   <span id="quick-arp-text">Auto-ARP: Só 0 ARP</span>
@@ -328,6 +354,20 @@
                 <input type="checkbox" id="opt-claim-playtests" />
                 <span class="slider"></span>
               </label>
+            </div>
+
+            <div class="setting-row setting-row-stack">
+              <div class="setting-copy">
+                <div class="setting-label">Ignorar palavras nos títulos</div>
+                <div class="setting-desc">Pula no resgate automático ofertas cujo título contenha qualquer termo listado (separe por vírgula)</div>
+              </div>
+              <input
+                type="text"
+                id="opt-blocked-keywords"
+                class="input-text"
+                placeholder="Ex.: soundtrack, demo, trial, wallpaper"
+                autocomplete="off"
+              />
             </div>
 
             <div class="setting-row">

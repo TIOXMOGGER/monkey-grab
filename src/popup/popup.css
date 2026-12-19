@@ -649,6 +649,61 @@ body.tab-mode .filter-btn {
   color: var(--text-primary);
 }
 
+.quick-toggle.reset-toggle {
+  border-color: var(--border-focus);
+  color: var(--text-primary);
+}
+
+.subfilters-secondary {
+  gap: 5px;
+}
+
+.subfilters-secondary .select {
+  height: 26px;
+  padding: 0 6px;
+  font-size: 11px;
+  max-width: 148px;
+}
+
+.subfilters-secondary .quick-toggle {
+  padding: 0 7.5px;
+  gap: 5px;
+}
+
+.meta-chip.chip-blocked {
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
+}
+
+.setting-row-stack {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.input-text {
+  height: 29px;
+  min-width: 220px;
+  flex: 1 1 220px;
+  max-width: 300px;
+  background: var(--bg-control);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  padding: 0 9px;
+  font-family: inherit;
+  font-size: 11.5px;
+  outline: none;
+  transition: border-color 140ms ease;
+}
+
+.input-text::placeholder {
+  color: var(--text-muted);
+}
+
+.input-text:focus {
+  border-color: var(--border-focus);
+}
+
 .awa-games-panel {
   display: flex;
   align-items: center;
