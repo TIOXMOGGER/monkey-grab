@@ -44,6 +44,9 @@ function copyStaticAssets() {
     if (existsSync('public/icons')) {
       cpSync('public/icons', join(dir, 'icons'), { recursive: true });
     }
+    if (existsSync('public/_locales')) {
+      cpSync('public/_locales', join(dir, '_locales'), { recursive: true });
+    }
   }
 }
 

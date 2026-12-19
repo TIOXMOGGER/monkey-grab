@@ -7,6 +7,20 @@ import {
   parseSteamTagIdsAttr,
 } from '../src/shared/genres';
 import {
+  isRtlLanguageTag,
+  matchBrowserLocale,
+  MESSAGES,
+  SUPPORTED_LOCALES,
+  t,
+} from '../src/shared/i18n';
+import {
+  containsStorePhrase,
+  EPIC_MULTI_LABELS,
+  GOG_MULTI_LABELS,
+  matchesStoreLabel,
+  PRIME_MULTI_LABELS,
+} from '../src/shared/store-labels';
+import {
   buildClaimNotificationTarget,
   buildNewOffersNotificationTarget,
   sanitizeNotificationTarget,
@@ -679,6 +693,124 @@ describe('Captura de chaves e Agendamento', () => {
     expect(isGameAllowedByGenres([], [])).toBe(true);
     expect(isGameAllowedByGenres(['acao', 'rpg'], chosen)).toBe(true);
     expect(isGameAllowedByGenres(['puzzle_casual'], chosen)).toBe(false);
+  });
+});
+
+describe('Suporte multi-idioma completo (UI em 14 idiomas + resgate nas lojas em todos os idiomas)', () => {
+  it('detecta qualquer idioma do navegador/SO com fallback seguro e paridade 100% entre catálogos', () => {
+    expect(matchBrowserLocale('pt-BR')).toBe('pt_BR');
+    expect(matchBrowserLocale('pt-PT')).toBe('pt_BR');
+    expect(matchBrowserLocale('en-GB')).toBe('en');
+    expect(matchBrowserLocale('es-MX')).toBe('es');
+    expect(matchBrowserLocale('fr-CA')).toBe('fr');
+    expect(matchBrowserLocale('de-AT')).toBe('de');
+    expect(matchBrowserLocale('it-IT')).toBe('it');
+    expect(matchBrowserLocale('pl-PL')).toBe('pl');
+    expect(matchBrowserLocale('ru-RU')).toBe('ru');
+    expect(matchBrowserLocale('uk-UA')).toBe('ru');
+    expect(matchBrowserLocale('tr-TR')).toBe('tr');
+    expect(matchBrowserLocale('ar-SA')).toBe('ar');
+    expect(matchBrowserLocale('fa-IR')).toBe('ar');
+    expect(matchBrowserLocale('ja-JP')).toBe('ja');
+    expect(matchBrowserLocale('ko-KR')).toBe('ko');
+    expect(matchBrowserLocale('zh-CN')).toBe('zh_CN');
+    expect(matchBrowserLocale('zh-HK')).toBe('zh_TW');
+    expect(matchBrowserLocale('zh-TW')).toBe('zh_TW');
+    expect(matchBrowserLocale('sv-SE')).toBe('en');
+    expect(isRtlLanguageTag('ar-EG')).toBe(true);
+    expect(isRtlLanguageTag('he-IL')).toBe(true);
+    expect(isRtlLanguageTag('pt-BR')).toBe(false);
+
+    const enKeys = Object.keys(MESSAGES.en).sort();
+    for (const loc of SUPPORTED_LOCALES) {
+      expect(Object.keys(MESSAGES[loc.code]).sort()).toEqual(enKeys);
+      expect(MESSAGES[loc.code].extDescription.length).toBeGreaterThan(10);
+    }
+
+    expect(t('pt_BR', 'claimedCounter', { n: 28 })).toBe('28 na conta');
+    expect(t('en', 'claimedCounter', { n: 28 })).toBe('28 claimed');
+    expect(t('ja', 'claimedCounter', { n: 28 })).toBe('28 件取得');
+    expect(t('ar', 'tabGames')).toBe('الألعاب');
+  });
+
+  it('reconhece botões, bloqueios e confirmações da Epic, Prime, GOG, Steam e gêneros em todos os idiomas', () => {
+    for (const getWord of [
+      'Get',
+      'Obter',
+      'Obtener',
+      'Obtenir',
+      'Holen',
+      'Ottieni',
+      'Zdobądź',
+      'Получить',
+      'Al',
+      'اقتناء',
+      '入手',
+      '받기',
+      '获取',
+      '獲取',
+    ]) {
+      expect(matchesStoreLabel(EPIC_MULTI_LABELS.get, getWord)).toBe(true);
+      expect(matchesStoreLabel(EPIC_MULTI_LABELS.buyNow, getWord)).toBe(false);
+    }
+
+    for (const ownedWord of [
+      'In Library',
+      'Na Biblioteca',
+      'En la biblioteca',
+      'Dans la bibliothèque',
+      'In der Bibliothek',
+      'W bibliotece',
+      'В библиотеке',
+      'Kütüphanede',
+      'في المكتبة',
+      'ライブラリに所有',
+      '라이브러리에 있음',
+      '已在库中',
+      '在收藏庫中',
+    ]) {
+      expect(matchesStoreLabel(EPIC_MULTI_LABELS.owned, ownedWord)).toBe(true);
+    }
+
+    expect(
+      containsStorePhrase(
+        EPIC_MULTI_LABELS.donePhrases,
+        'Obrigado pelo seu pedido! Foi adicionado à sua biblioteca.',
+      ),
+    ).toBe(true);
+    expect(
+      containsStorePhrase(EPIC_MULTI_LABELS.donePhrases, 'ご注文ありがとうございます'),
+    ).toBe(true);
+    expect(
+      containsStorePhrase(
+        EPIC_MULTI_LABELS.regionGatePhrases,
+        'Este conteúdo está indisponível no momento em sua plataforma ou região',
+      ),
+    ).toBe(true);
+    expect(EPIC_MULTI_LABELS.paidDangerPattern.test('pay now $19.99')).toBe(true);
+    expect(EPIC_MULTI_LABELS.paidDangerPattern.test('pagar agora r$ 49,90')).toBe(true);
+
+    expect(matchesStoreLabel(PRIME_MULTI_LABELS.signIn, 'Iniciar sesión')).toBe(true);
+    expect(matchesStoreLabel(PRIME_MULTI_LABELS.signIn, '로그인')).toBe(true);
+    expect(containsStorePhrase(PRIME_MULTI_LABELS.claimCta, 'ゲームを入手')).toBe(true);
+
+    expect(matchesStoreLabel(GOG_MULTI_LABELS.redeemOrContinue, 'Einlösen')).toBe(true);
+    expect(matchesStoreLabel(GOG_MULTI_LABELS.redeemOrContinue, '兑换')).toBe(true);
+    expect(containsStorePhrase(GOG_MULTI_LABELS.successPhrases, 'Código resgatado com sucesso')).toBe(
+      true,
+    );
+
+    expect(classifySteamKeyError('Esta conta Steam já possui o(s) produto(s)')).toMatchObject({
+      redeemed: true,
+    });
+    expect(classifySteamKeyError('Этот цифровой ключ уже активирован')).toMatchObject({
+      redeemed: false,
+    });
+
+    expect(classifyGameGenres({ texts: ['アクション シューティング'] })).toEqual(['acao', 'tiro']);
+    expect(classifyGameGenres({ texts: ['액션 어드벤처'] })).toEqual(['acao', 'aventura']);
+    expect(classifyGameGenres({ texts: ['角色扮演 策略'] })).toEqual(['rpg', 'estrategia']);
+    expect(classifyGameGenres({ texts: ['لعبة أكشن ومغامرة'] })).toEqual(['acao', 'aventura']);
   });
 });
 

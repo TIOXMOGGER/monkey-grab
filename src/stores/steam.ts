@@ -15,22 +15,46 @@ export function buildSteamKeyActivationUrl(code: string): string {
 }
 
 export function classifySteamKeyError(message: string): { redeemed: boolean; note: string } {
-  if (/already owns/i.test(message)) {
+  if (
+    /already owns|já possui|ya posee|possède déjà|besitzt .* bereits|posiada już|уже есть|zaten sahip|يمتلك بالفعل|すでに所有|이미 보유|已拥有|已擁有/i.test(
+      message,
+    )
+  ) {
     return { redeemed: true, note: 'Jogo já pertencia à conta Steam' };
   }
-  if (/already been activated/i.test(message)) {
+  if (
+    /already been activated|já foi ativado|ya ha sido activado|déjà été activé|bereits aktiviert|już aktywowany|уже активирован|zaten etkinleştirildi|تم تنشيطه|すでに有効化|이미 등록|已被激活|已被啟動/i.test(
+      message,
+    )
+  ) {
     return { redeemed: false, note: 'Chave já utilizada em outra conta' };
   }
-  if (/not valid or is not a product code/i.test(message)) {
+  if (
+    /not valid or is not a product code|inválido|no es válido|non valide|ungültig|nieprawidłowy|недействителен|geçersiz|غير صالح|無効|유효하지 않|无效|無效/i.test(
+      message,
+    )
+  ) {
     return { redeemed: false, note: 'Formato não reconhecido pela Steam' };
   }
-  if (/too many recent activation attempts/i.test(message)) {
+  if (
+    /too many recent activation attempts|muitas tentativas|demasiados intentos|trop de tentatives|zu viele|zbyt wiele|слишком много|çok fazla|محاولات كثيرة|試行回数が多すぎ|시도가 너무 많|尝试次数过多|嘗試次數過多/i.test(
+      message,
+    )
+  ) {
     return { redeemed: false, note: 'Limite temporário de ativações da Steam' };
   }
-  if (/not available for purchase in this country/i.test(message)) {
+  if (
+    /not available for purchase in this country|indisponível .* país|no está disponible .* país|non disponible .* pays|nicht verfügbar|niedostępny|недоступен .* стране|ülkede kullanılamıyor|غير متوفر في هذا البلد|この国では|국가에서는|国家\/地区不可用|國家\/地區無法使用/i.test(
+      message,
+    )
+  ) {
     return { redeemed: false, note: 'Restrição regional na Steam' };
   }
-  if (/requires ownership of another product/i.test(message)) {
+  if (
+    /requires ownership of another product|exige .* outro produto|requiere .* otro producto|nécessite .* autre produit|erfordert .* anderen produkts|wymaga posiadania|требуется наличие|başka bir ürüne sahip|يتطلب امتلاك|別の製品の所有|기본 게임이 필요|需要先拥有|需要先擁有/i.test(
+      message,
+    )
+  ) {
     return { redeemed: false, note: 'Exige o jogo base na Steam' };
   }
   return { redeemed: false, note: message.slice(0, 90) || 'Falha ao ativar na Steam' };

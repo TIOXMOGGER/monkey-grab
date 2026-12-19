@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Monkey Grab"
+  },
+  "extDescription": {
+    "message": "Automatically tracks and claims free games, DLCs and keys across 7 PC stores."
+  },
+  "catalogLocale": {
+    "message": "en"
+  }
+}

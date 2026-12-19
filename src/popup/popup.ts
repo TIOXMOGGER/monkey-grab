@@ -1,9 +1,20 @@
 import {
   GAME_GENRES,
-  GENRE_LABELS,
   isGameAllowedByGenres,
   VALID_GAME_GENRES,
 } from '../shared/genres';
+import {
+  applyDocumentLocale,
+  detectBrowserLocale,
+  formatLocaleNumber,
+  type LanguageSetting,
+  LOCALE_MAP,
+  type MessageKey,
+  resolveActiveLocale,
+  SUPPORTED_LOCALES,
+  type SupportedLocale,
+  t,
+} from '../shared/i18n';
 import {
   getMissingStorePermissions,
   STORE_REQUIRED_ORIGINS,
@@ -50,8 +61,7 @@ const STORE_LABELS: Record<StoreId, string> = {
   amdgaming: 'AMD Gaming',
 };
 
-const FILTER_CHIP_NAMES: Record<'all' | StoreId, string> = {
-  all: 'Todos',
+const FILTER_CHIP_NAMES: Record<StoreId, string> = {
   epic: 'Epic',
   steam: 'Steam',
   gog: 'GOG',
@@ -71,15 +81,6 @@ const STORE_ICON_PATHS: Record<StoreId, string> = {
   amdgaming: '../icons/stores/amdgaming.svg',
 };
 
-function createStoreIcon(store: StoreId, className: string): HTMLImageElement {
-  const img = document.createElement('img');
-  img.src = STORE_ICON_PATHS[store];
-  img.alt = '';
-  img.className = `${className} store-icon-${store}`;
-  img.decoding = 'async';
-  return img;
-}
-
 const STORE_LOGIN_URLS: Record<StoreId, string> = {
   epic: 'https://store.epicgames.com/en-US/login',
   steam: 'https://store.steampowered.com/login/',
@@ -90,12 +91,24 @@ const STORE_LOGIN_URLS: Record<StoreId, string> = {
   amdgaming: 'https://www.amdgaming.com/promotions',
 };
 
-const VIEW_TITLES: Record<string, string> = {
-  games: 'Jogos',
-  keys: 'Chaves salvas',
-  stores: 'Lojas',
-  automation: 'Automação',
-  history: 'Histórico',
+const VIEW_TITLE_KEYS: Record<string, MessageKey> = {
+  games: 'viewTitleGames',
+  keys: 'viewTitleKeys',
+  stores: 'viewTitleStores',
+  automation: 'viewTitleAutomation',
+  history: 'viewTitleHistory',
+};
+
+const GENRE_MSG_KEYS: Record<GameGenre, MessageKey> = {
+  acao: 'genre_acao',
+  aventura: 'genre_aventura',
+  tiro: 'genre_tiro',
+  rpg: 'genre_rpg',
+  estrategia: 'genre_estrategia',
+  simulacao: 'genre_simulacao',
+  corrida_esporte: 'genre_corrida_esporte',
+  terror: 'genre_terror',
+  puzzle_casual: 'genre_puzzle_casual',
 };
 
 type StatusFilter = 'all' | 'available' | 'claimed' | 'upcoming' | 'ignored';
@@ -108,7 +121,15 @@ const VALID_TABS = new Set<string>(['games', 'keys', 'stores', 'automation', 'hi
 const VALID_STATUSES = new Set<string>(['all', 'available', 'claimed', 'upcoming', 'ignored']);
 const VALID_KINDS = new Set<string>(['all', 'game', 'dlc', 'playtest']);
 const VALID_GENRES = new Set<string>(['all', ...VALID_GAME_GENRES]);
-const VALID_PLATS = new Set<string>(['all', 'steam', 'gog', 'epic', 'amazon', 'nonsteam', 'free_only']);
+const VALID_PLATS = new Set<string>([
+  'all',
+  'steam',
+  'gog',
+  'epic',
+  'amazon',
+  'nonsteam',
+  'free_only',
+]);
 const VALID_SORTS = new Set<string>(['priority', 'newest', 'ending_soon', 'title_asc', 'store']);
 
 const STATE_STORAGE_KEY = 'fgc_state_v1';
@@ -128,6 +149,7 @@ interface PopupUiState {
   scrollMap: Record<string, number>;
 }
 
+let activeLocale: SupportedLocale = detectBrowserLocale();
 let currentTab = 'games';
 let currentFilter: 'all' | StoreId = 'all';
 let currentStatusFilter: StatusFilter = 'all';
@@ -144,6 +166,67 @@ let scrollSaveTimer: ReturnType<typeof setTimeout> | null = null;
 let highlightedItemId: string | null = null;
 let cachedMissingStores: StoreId[] = [];
 let cachedMissingOrigins: string[] = [];
+
+function createStoreIcon(store: StoreId, className: string): HTMLImageElement {
+  const img = document.createElement('img');
+  img.src = STORE_ICON_PATHS[store];
+  img.alt = '';
+  img.className = `${className} store-icon-${store}`;
+  img.decoding = 'async';
+  return img;
+}
+
+function makeBdi(text: string, className?: string): HTMLElement {
+  const bdi = document.createElement('bdi');
+  if (className) bdi.className = className;
+  bdi.textContent = text;
+  return bdi;
+}
+
+function translateStaticDom(locale: SupportedLocale): void {
+  applyDocumentLocale(document, locale);
+  document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
+    const key = el.dataset.i18n as MessageKey | undefined;
+    if (!key) return;
+    // Preserve custom status message on backup-status only while temporary notice is active
+    if (el.id === 'backup-status' && el.dataset.customNotice === '1') return;
+    el.textContent = t(locale, key);
+  });
+
+  const searchInput = document.getElementById('search-input') as HTMLInputElement | null;
+  if (searchInput) searchInput.placeholder = t(locale, 'searchPlaceholder');
+
+  const blockedInput = document.getElementById('opt-blocked-keywords') as HTMLInputElement | null;
+  if (blockedInput) blockedInput.placeholder = t(locale, 'blockedPlaceholder');
+
+  const popoutBtn = document.getElementById('btn-popout');
+  if (popoutBtn) {
+    const popTitle = t(locale, 'btnPopoutTitle');
+    popoutBtn.title = popTitle;
+    popoutBtn.setAttribute('aria-label', popTitle);
+  }
+}
+
+function populateLanguageSelect(locale: SupportedLocale, currentSetting: LanguageSetting): void {
+  const select = document.getElementById('opt-language') as HTMLSelectElement | null;
+  if (!select) return;
+  const detected = detectBrowserLocale();
+  const detectedName = LOCALE_MAP[detected]?.nativeName ?? 'English';
+
+  select.replaceChildren();
+  const autoOpt = document.createElement('option');
+  autoOpt.value = 'auto';
+  autoOpt.textContent = t(locale, 'langAuto', { lang: detectedName });
+  select.append(autoOpt);
+
+  for (const item of SUPPORTED_LOCALES) {
+    const opt = document.createElement('option');
+    opt.value = item.code;
+    opt.textContent = item.nativeName;
+    select.append(opt);
+  }
+  select.value = currentSetting;
+}
 
 function currentScrollKey(): string {
   return currentTab === 'games'
@@ -249,10 +332,7 @@ function applyUrlDeepLinkParams(): boolean {
   }
 
   const storeParam = params.get('store');
-  if (
-    storeParam === 'all' ||
-    (storeParam && STORE_IDS.includes(storeParam as StoreId))
-  ) {
+  if (storeParam === 'all' || (storeParam && STORE_IDS.includes(storeParam as StoreId))) {
     currentFilter = storeParam as 'all' | StoreId;
     currentStatusFilter = 'all';
     currentKindFilter = 'all';
@@ -301,39 +381,45 @@ function syncActiveTabDom(): void {
 }
 
 function formatRelativeTime(ts: number | null): string {
-  if (!ts) return 'Nunca verificado';
+  if (!ts) return t(activeLocale, 'neverChecked');
   const diffMin = Math.floor((Date.now() - ts) / 60_000);
-  if (diffMin < 1) return 'Verificado agora';
-  if (diffMin < 60) return `Verificado há ${diffMin} min`;
+  if (diffMin < 1) return t(activeLocale, 'checkedNow');
+  if (diffMin < 60) {
+    return t(activeLocale, 'checkedMinAgo', { n: formatLocaleNumber(activeLocale, diffMin) });
+  }
   const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `Verificado há ${diffHours} h`;
-  return `Verificado em ${new Date(ts).toLocaleDateString('pt-BR')}`;
+  if (diffHours < 24) {
+    return t(activeLocale, 'checkedHoursAgo', { n: formatLocaleNumber(activeLocale, diffHours) });
+  }
+  const bcp47 = LOCALE_MAP[activeLocale]?.bcp47 ?? 'en';
+  return new Date(ts).toLocaleDateString(bcp47);
 }
 
 function formatEndDate(iso?: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  const bcp47 = LOCALE_MAP[activeLocale]?.bcp47 ?? 'en';
+  return d.toLocaleDateString(bcp47, { day: '2-digit', month: '2-digit' });
 }
 
 function statusLabel(status: FreeGame['status']): string {
   switch (status) {
     case 'available':
-      return 'Disponível';
+      return t(activeLocale, 'stateAvailable');
     case 'claimed':
-      return 'Na biblioteca';
+      return t(activeLocale, 'stateClaimed');
     case 'upcoming':
-      return 'Em breve';
+      return t(activeLocale, 'stateUpcoming');
     case 'unavailable':
-      return 'Indisponível';
+      return t(activeLocale, 'stateUnavailable');
   }
 }
 
 function kindBadgeLabel(kind?: ItemKind): string {
-  if (kind === 'dlc') return 'DLC / Item';
-  if (kind === 'playtest') return 'Playtest';
-  return 'Jogo';
+  if (kind === 'dlc') return t(activeLocale, 'kindDlc');
+  if (kind === 'playtest') return t(activeLocale, 'kindPlaytest');
+  return t(activeLocale, 'kindGame');
 }
 
 function fallbackPlatformLabel(game: FreeGame): string {
@@ -343,7 +429,7 @@ function fallbackPlatformLabel(game: FreeGame): string {
   if (game.store === 'gog') return 'GOG';
   if (game.store === 'indiegala') return 'DRM-Free';
   if (game.store === 'prime') return 'Amazon';
-  return 'Chave';
+  return t(activeLocale, 'fallbackKey');
 }
 
 function isSteamGame(game: FreeGame): boolean {
@@ -399,9 +485,9 @@ function hasActiveGameFilters(): boolean {
 }
 
 function loginStatusText(login: ExtensionState['health'][StoreId]['login']): string {
-  if (login === 'logged_in') return 'Sessão ativa';
-  if (login === 'logged_out') return 'Desconectado';
-  return 'Aguardando leitura';
+  if (login === 'logged_in') return t(activeLocale, 'loginActive');
+  if (login === 'logged_out') return t(activeLocale, 'loginOut');
+  return t(activeLocale, 'loginUnknown');
 }
 
 function renderSidebarStores(state: ExtensionState): void {
@@ -420,15 +506,12 @@ function renderSidebarStores(state: ExtensionState): void {
     const extraInfo = health.accountInfo ? ` · ${health.accountInfo}` : '';
     link.title = `${STORE_LABELS[store]} · ${loginStatusText(health.login)}${extraInfo}`;
 
+    const logo = createStoreIcon(store, 'sidebar-store-logo');
+    const name = makeBdi(STORE_LABELS[store], 'sidebar-store-name');
     const dot = document.createElement('span');
     dot.className = `status-dot dot-${health.login}`;
 
-    const logo = createStoreIcon(store, 'sidebar-store-logo');
-
-    const name = document.createElement('span');
-    name.textContent = STORE_LABELS[store];
-
-    link.append(dot, logo, name);
+    link.append(logo, name, dot);
     list.append(link);
   }
 }
@@ -436,7 +519,6 @@ function renderSidebarStores(state: ExtensionState): void {
 function renderFilterBars(state: ExtensionState): void {
   const ignoredSet = new Set<string>(state.ignoredIds ?? []);
 
-  // 1. Store chips (contagem respeita subfiltros ativos de Status/Tipo/Plataforma)
   document.querySelectorAll<HTMLButtonElement>('.filter-btn').forEach((btn) => {
     const key = (btn.dataset.store as 'all' | StoreId) ?? 'all';
     btn.classList.toggle('active', key === currentFilter);
@@ -452,9 +534,8 @@ function renderFilterBars(state: ExtensionState): void {
       btn.append(createStoreIcon(key, 'filter-store-icon'));
     }
 
-    const label = document.createElement('span');
-    label.textContent = FILTER_CHIP_NAMES[key] ?? key;
-    btn.append(label);
+    const labelText = key === 'all' ? t(activeLocale, 'filterAllStores') : FILTER_CHIP_NAMES[key];
+    btn.append(makeBdi(labelText));
 
     const count = state.games.filter(
       (g) =>
@@ -468,23 +549,26 @@ function renderFilterBars(state: ExtensionState): void {
     if (count > 0) {
       const countEl = document.createElement('span');
       countEl.className = 'filter-count';
-      countEl.textContent = String(count);
+      countEl.textContent = formatLocaleNumber(activeLocale, count);
       btn.append(countEl);
     }
   });
 
-  // 2. Subfiltros de Status, Tipo, Plataforma e Ordenação
   document.querySelectorAll<HTMLButtonElement>('.seg-btn[data-status]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.status === currentStatusFilter);
     if (btn.dataset.status === 'ignored') {
       const igCount = state.games.filter((g) => ignoredSet.has(g.id)).length;
-      btn.textContent = igCount > 0 ? `Ignorados (${igCount})` : 'Ignorados';
+      btn.textContent =
+        igCount > 0
+          ? t(activeLocale, 'statusIgnoredCount', { n: formatLocaleNumber(activeLocale, igCount) })
+          : t(activeLocale, 'statusIgnored');
       btn.classList.toggle('hidden', igCount === 0 && currentStatusFilter !== 'ignored');
     }
   });
   document.querySelectorAll<HTMLButtonElement>('.seg-btn[data-kind]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.kind === currentKindFilter);
   });
+
   const genreSelect = document.getElementById('filter-genre') as HTMLSelectElement | null;
   if (genreSelect) genreSelect.value = currentGenreFilter;
   const platSelect = document.getElementById('filter-plat') as HTMLSelectElement | null;
@@ -497,11 +581,12 @@ function renderFilterBars(state: ExtensionState): void {
     resetBtn.classList.toggle('hidden', !hasActiveGameFilters());
   }
 
-  // 3. Botão rápido Auto-DLC e Auto-ARP (Alienware)
   const dlcDot = document.getElementById('quick-dlc-dot')!;
   const dlcText = document.getElementById('quick-dlc-text')!;
   dlcDot.className = `status-dot ${state.settings.claimDlcs ? 'dot-logged_in' : 'dot-unknown'}`;
-  dlcText.textContent = `DLC: ${state.settings.claimDlcs ? 'Sim' : 'Não'}`;
+  dlcText.textContent = state.settings.claimDlcs
+    ? t(activeLocale, 'quickDlcOn')
+    : t(activeLocale, 'quickDlcOff');
 
   const arpDot = document.getElementById('quick-arp-dot')!;
   const arpText = document.getElementById('quick-arp-text')!;
@@ -509,26 +594,27 @@ function renderFilterBars(state: ExtensionState): void {
   const maxArp = state.settings.alienwareMaxArp ?? 0;
   if (!awaAuto) {
     arpDot.className = 'status-dot dot-unknown';
-    arpText.textContent = 'ARP: Off';
+    arpText.textContent = t(activeLocale, 'quickArpOff');
   } else if (maxArp <= 0) {
     arpDot.className = 'status-dot dot-logged_in';
-    arpText.textContent = 'ARP: Só 0';
+    arpText.textContent = t(activeLocale, 'quickArpZero');
   } else if (maxArp >= 99999) {
     arpDot.className = 'status-dot dot-logged_in';
-    arpText.textContent = 'ARP: Livre';
+    arpText.textContent = t(activeLocale, 'quickArpUnlimited');
   } else {
     arpDot.className = 'status-dot dot-logged_in';
-    arpText.textContent = `ARP: ≤${maxArp.toLocaleString('pt-BR')}`;
+    arpText.textContent = t(activeLocale, 'quickArpMax', {
+      n: formatLocaleNumber(activeLocale, maxArp),
+    });
   }
 
-  // 4. Barra de controle Alienware ARP diretamente na página Jogos (visível na seção Alienware)
   const awaPanel = document.getElementById('alienware-games-panel')!;
   awaPanel.classList.toggle('hidden', currentFilter !== 'alienware');
 
   const awaBalanceChip = document.getElementById('awa-games-balance')!;
   const awaAccInfo = state.health.alienware.accountInfo;
   if (awaAccInfo) {
-    awaBalanceChip.textContent = `Saldo: ${awaAccInfo}`;
+    awaBalanceChip.textContent = t(activeLocale, 'awaBalance', { info: awaAccInfo });
     awaBalanceChip.classList.remove('hidden');
   } else {
     awaBalanceChip.textContent = '';
@@ -537,16 +623,15 @@ function renderFilterBars(state: ExtensionState): void {
 
   const awaDesc = document.getElementById('awa-games-desc')!;
   if (!awaAuto) {
-    awaDesc.textContent =
-      'Compra automática desativada no Alienware — veja os pontos ARP de cada oferta abaixo e resgate manualmente.';
+    awaDesc.textContent = t(activeLocale, 'awaDescOff');
   } else if (maxArp <= 0) {
-    awaDesc.textContent =
-      'Compra automática ativa apenas para ofertas de 0 ARP (nunca gasta seus pontos ARP sozinho).';
+    awaDesc.textContent = t(activeLocale, 'awaDescZero');
   } else if (maxArp >= 99999) {
-    awaDesc.textContent =
-      'Compra automática ativa com pontos ARP sem limite de custo.';
+    awaDesc.textContent = t(activeLocale, 'awaDescUnlimited');
   } else {
-    awaDesc.textContent = `Compra automática ativa usando seus pontos para ofertas de até ${maxArp.toLocaleString('pt-BR')} ARP.`;
+    awaDesc.textContent = t(activeLocale, 'awaDescMax', {
+      n: formatLocaleNumber(activeLocale, maxArp),
+    });
   }
 
   const gamesAwaAutoEl = document.getElementById('opt-games-awa-autoclaim') as HTMLInputElement;
@@ -569,12 +654,14 @@ function renderAlerts(state: ExtensionState): void {
     const dot = document.createElement('span');
     dot.className = 'status-dot dot-logged_out';
     const strong = document.createElement('strong');
-    strong.textContent = 'Permissão pendente';
+    strong.textContent = t(activeLocale, 'alertPermTitle');
     const msg = document.createElement('span');
-    msg.textContent = `Libere acesso para ${cachedMissingStores.map((s) => STORE_LABELS[s]).join(', ')}`;
+    msg.textContent = t(activeLocale, 'alertPermMsg', {
+      stores: cachedMissingStores.map((s) => STORE_LABELS[s]).join(', '),
+    });
     const btn = document.createElement('button');
-    btn.className = 'btn-solid compact alert-btn';
-    btn.textContent = 'Autorizar';
+    btn.className = 'btn-primary compact alert-btn';
+    btn.textContent = t(activeLocale, 'btnAuthorize');
     btn.onclick = () => {
       const req = chrome.permissions.request({ origins: originsSnapshot });
       void req.then(() => render()).catch(() => undefined);
@@ -590,9 +677,6 @@ function renderAlerts(state: ExtensionState): void {
     if (!state.settings.stores[store]) continue;
     if (missingSet.has(store)) continue;
     const health = state.health[store];
-    const storeAvail = state.games.filter(
-      (g) => g.store === store && g.status === 'available',
-    ).length;
 
     if (health.login === 'logged_out') {
       const row = document.createElement('div');
@@ -600,17 +684,15 @@ function renderAlerts(state: ExtensionState): void {
       const dot = document.createElement('span');
       dot.className = 'status-dot dot-logged_out';
       const strong = document.createElement('strong');
-      strong.textContent = STORE_LABELS[store];
+      strong.append(makeBdi(STORE_LABELS[store]));
       const msg = document.createElement('span');
-      msg.textContent =
-        storeAvail > 0
-          ? `Desconectado (${storeAvail} ${storeAvail === 1 ? 'oferta disponível' : 'ofertas disponíveis'})`
-          : 'Sessão desconectada';
+      msg.textContent = t(activeLocale, 'alertSignOut');
       const link = document.createElement('a');
+      link.className = 'btn-secondary compact alert-btn';
       link.href = STORE_LOGIN_URLS[store];
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.textContent = 'Entrar';
+      link.textContent = t(activeLocale, 'btnConnect');
       row.append(dot, strong, msg, link);
       storeAlerts.push(row);
     } else if (health.needsAction && health.actionMessage) {
@@ -619,43 +701,34 @@ function renderAlerts(state: ExtensionState): void {
       const dot = document.createElement('span');
       dot.className = 'status-dot dot-logged_out';
       const strong = document.createElement('strong');
-      strong.textContent = STORE_LABELS[store];
+      strong.append(makeBdi(STORE_LABELS[store]));
       const msg = document.createElement('span');
       msg.textContent = health.actionMessage;
       const link = document.createElement('a');
+      link.className = 'btn-secondary compact alert-btn';
       link.href = STORE_LOGIN_URLS[store];
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.textContent = 'Abrir';
+      link.textContent = t(activeLocale, 'btnOpen');
       row.append(dot, strong, msg, link);
-      storeAlerts.push(row);
-    } else if (health.lastError) {
-      const row = document.createElement('div');
-      row.className = 'alert-row';
-      const dot = document.createElement('span');
-      dot.className = 'status-dot dot-logged_out';
-      const strong = document.createElement('strong');
-      strong.textContent = STORE_LABELS[store];
-      const msg = document.createElement('span');
-      msg.textContent = health.lastError;
-      row.append(dot, strong, msg);
       storeAlerts.push(row);
     }
   }
 
-  // Se houver 3+ alertas de lojas ao mesmo tempo, agrupa em 1 linha compacta expansível
   if (storeAlerts.length >= 3 && !alertsExpanded) {
     const summaryRow = document.createElement('div');
     summaryRow.className = 'alert-row';
     const dot = document.createElement('span');
     dot.className = 'status-dot dot-logged_out';
     const strong = document.createElement('strong');
-    strong.textContent = `${storeAlerts.length} lojas desconectadas`;
+    strong.textContent = t(activeLocale, 'alertDisconnectedMany', {
+      n: formatLocaleNumber(activeLocale, storeAlerts.length),
+    });
     const msg = document.createElement('span');
-    msg.textContent = 'Conecte suas contas para resgatar automaticamente';
+    msg.textContent = t(activeLocale, 'alertDisconnectedMsg');
     const toggleBtn = document.createElement('button');
-    toggleBtn.className = 'btn-outline compact alert-btn';
-    toggleBtn.textContent = 'Mostrar';
+    toggleBtn.className = 'btn-secondary compact alert-btn';
+    toggleBtn.textContent = t(activeLocale, 'btnShow');
     toggleBtn.onclick = () => {
       alertsExpanded = true;
       void saveUiState();
@@ -673,8 +746,8 @@ function renderAlerts(state: ExtensionState): void {
       const collapseRow = document.createElement('div');
       collapseRow.className = 'alert-row';
       const hideBtn = document.createElement('button');
-      hideBtn.className = 'btn-outline compact alert-btn';
-      hideBtn.textContent = 'Recolher avisos';
+      hideBtn.className = 'btn-secondary compact alert-btn';
+      hideBtn.textContent = t(activeLocale, 'btnCollapseAlerts');
       hideBtn.onclick = () => {
         alertsExpanded = false;
         void saveUiState();
@@ -695,9 +768,7 @@ function createGameCard(
 ): HTMLElement {
   const card = document.createElement('div');
   card.className =
-    highlightedItemId && highlightedItemId === game.id
-      ? 'game-card is-highlighted'
-      : 'game-card';
+    highlightedItemId && highlightedItemId === game.id ? 'game-card is-highlighted' : 'game-card';
   card.dataset.gameId = game.id;
 
   const img = document.createElement('img');
@@ -719,98 +790,80 @@ function createGameCard(
 
   const title = document.createElement('div');
   title.className = 'game-title';
-  title.textContent = game.title;
+  title.append(makeBdi(game.title));
   title.title = game.title;
   titleRow.append(title);
 
   if (game.isNew && game.status === 'available') {
     const newBadge = document.createElement('span');
-    newBadge.className = 'badge-new';
-    newBadge.textContent = 'Novo';
+    newBadge.className = 'tag-new';
+    newBadge.textContent = t(activeLocale, 'badgeNew');
     titleRow.append(newBadge);
   }
 
   info.append(titleRow);
 
-  // Linha de selos técnicos: Plataforma (Steam vs Não-Steam), Tipo (Jogo / DLC / Playtest) e Custo ARP/Pontos
-  const badgesRow = document.createElement('div');
-  badgesRow.className = 'game-badges';
+  // Signature: Quiet monospace ticket rail instead of multi-color pill soup
+  const rail = document.createElement('div');
+  rail.className = 'ticket-rail';
 
-  const platChip = document.createElement('span');
-  const steamTarget = isSteamGame(game);
-  platChip.className = `meta-chip${steamTarget ? ' chip-steam' : ''}`;
-  platChip.textContent = fallbackPlatformLabel(game);
-  badgesRow.append(platChip);
+  const primarySpan = document.createElement('span');
+  primarySpan.className = 'ticket-rail-primary';
+  primarySpan.append(makeBdi(fallbackPlatformLabel(game)));
+  rail.append(primarySpan);
 
-  const kind: ItemKind = game.itemKind ?? 'game';
-  const kindChip = document.createElement('span');
-  kindChip.className = `meta-chip${kind === 'dlc' ? ' chip-dlc' : ''}`;
-  kindChip.textContent = kindBadgeLabel(kind);
-  badgesRow.append(kindChip);
+  const appendRailPart = (label: string, extraClass?: string) => {
+    const sep = document.createElement('span');
+    sep.className = 'meta-sep';
+    sep.textContent = '·';
+    const part = document.createElement('span');
+    if (extraClass) part.className = extraClass;
+    part.append(makeBdi(label));
+    rail.append(sep, part);
+  };
 
-  for (const genreId of (game.genres ?? []).slice(0, 2)) {
-    const genreLabel = GENRE_LABELS[genreId];
-    if (genreLabel) {
-      const genreChip = document.createElement('span');
-      genreChip.className = 'meta-chip chip-genre';
-      genreChip.textContent = genreLabel;
-      badgesRow.append(genreChip);
+  appendRailPart(kindBadgeLabel(game.itemKind));
+
+  const genreNames = (game.genres ?? [])
+    .slice(0, 2)
+    .map((gid) => t(activeLocale, GENRE_MSG_KEYS[gid]));
+  if (genreNames.length > 0) {
+    const genreSep = activeLocale === 'ar' ? '، ' : activeLocale === 'ja' || activeLocale.startsWith('zh') ? '・' : ', ';
+    appendRailPart(genreNames.join(genreSep));
+  }
+
+  if (game.store === 'alienware') {
+    if (typeof game.arpCost === 'number' && game.arpCost > 0) {
+      appendRailPart(`${formatLocaleNumber(activeLocale, game.arpCost)} ARP`, 'ticket-warn');
+    } else {
+      appendRailPart(t(activeLocale, 'badgeFreeArp'));
+    }
+    if (typeof game.requiredTier === 'number' && game.requiredTier > 1) {
+      appendRailPart(`Tier ${game.requiredTier}+`);
+    }
+  } else {
+    const costLabel =
+      game.pointsNote ||
+      (game.arpCost ? `${formatLocaleNumber(activeLocale, game.arpCost)} ARP` : '');
+    if (costLabel) {
+      appendRailPart(costLabel, 'ticket-warn');
     }
   }
 
   if (isGameBlockedByKeywords(game.title, state.settings.blockedKeywords)) {
-    const blockedChip = document.createElement('span');
-    blockedChip.className = 'meta-chip chip-blocked';
-    blockedChip.textContent = 'Filtro de título';
-    blockedChip.title = 'Pulado no resgate automático pelas palavras ignoradas';
-    badgesRow.append(blockedChip);
+    appendRailPart(t(activeLocale, 'badgeFilteredTitle'), 'ticket-warn');
   } else if (!isGameAllowedByGenres(game.genres, state.settings.allowedGenres)) {
-    const skipGenreChip = document.createElement('span');
-    skipGenreChip.className = 'meta-chip chip-blocked';
-    skipGenreChip.textContent = 'Fora das categorias';
-    skipGenreChip.title = 'Pulado no resgate automático pelas categorias selecionadas';
-    badgesRow.append(skipGenreChip);
+    appendRailPart(t(activeLocale, 'badgeFilteredGenre'), 'ticket-warn');
   }
 
-  if (game.store === 'alienware') {
-    const arpChip = document.createElement('span');
-    if (typeof game.arpCost === 'number' && game.arpCost > 0) {
-      arpChip.className = 'meta-chip chip-cost';
-      arpChip.textContent = `${game.arpCost.toLocaleString('pt-BR')} ARP`;
-      arpChip.title = `Esta oferta custa ${game.arpCost.toLocaleString('pt-BR')} pontos ARP no Alienware Arena`;
-    } else {
-      arpChip.className = 'meta-chip chip-arp-free';
-      arpChip.textContent = '0 ARP · Grátis';
-      arpChip.title = 'Esta oferta não consome pontos ARP';
-    }
-    badgesRow.append(arpChip);
-
-    if (typeof game.requiredTier === 'number' && game.requiredTier > 1) {
-      const tierChip = document.createElement('span');
-      tierChip.className = 'meta-chip';
-      tierChip.textContent = `Tier ${game.requiredTier}+`;
-      badgesRow.append(tierChip);
-    }
-  } else {
-    const costLabel = game.pointsNote || (game.arpCost ? `${game.arpCost} ARP` : '');
-    if (costLabel) {
-      const costChip = document.createElement('span');
-      costChip.className = 'meta-chip chip-cost';
-      costChip.textContent = costLabel;
-      badgesRow.append(costChip);
-    }
-  }
-
-  info.append(badgesRow);
+  info.append(rail);
 
   const meta = document.createElement('div');
   meta.className = 'game-meta';
 
   const storeTag = document.createElement('span');
   storeTag.className = 'store-tag';
-  const storeTagName = document.createElement('span');
-  storeTagName.textContent = STORE_LABELS[game.store];
-  storeTag.append(createStoreIcon(game.store, 'store-tag-icon'), storeTagName);
+  storeTag.append(createStoreIcon(game.store, 'store-tag-icon'), makeBdi(STORE_LABELS[game.store]));
 
   const sep1 = document.createElement('span');
   sep1.className = 'meta-sep';
@@ -832,7 +885,9 @@ function createGameCard(
     sepKeys.textContent = '·';
     const keysSpan = document.createElement('span');
     keysSpan.textContent =
-      game.keysLeft > 0 ? `${game.keysLeft.toLocaleString('pt-BR')} chaves` : 'Esgotado';
+      game.keysLeft > 0
+        ? t(activeLocale, 'keysLeftCount', { n: formatLocaleNumber(activeLocale, game.keysLeft) })
+        : t(activeLocale, 'soldOut');
     meta.append(sepKeys, keysSpan);
   }
 
@@ -842,7 +897,7 @@ function createGameCard(
     sep2.className = 'meta-sep';
     sep2.textContent = '·';
     const dateSpan = document.createElement('span');
-    dateSpan.textContent = `Até ${endFormatted}`;
+    dateSpan.textContent = t(activeLocale, 'untilDate', { date: endFormatted });
     meta.append(sep2, dateSpan);
   }
 
@@ -853,16 +908,17 @@ function createGameCard(
 
   if (game.status === 'available') {
     const claimBtn = document.createElement('button');
-    claimBtn.className = 'btn-solid compact';
+    claimBtn.className = 'btn-primary compact';
     if (game.store === 'alienware' && typeof game.arpCost === 'number' && game.arpCost > 0) {
-      claimBtn.textContent = `Resgatar · ${game.arpCost} ARP`;
-      claimBtn.title = `Autorizar e gastar ${game.arpCost} ARP para resgatar esta chave`;
+      claimBtn.textContent = t(activeLocale, 'btnClaimArp', {
+        n: formatLocaleNumber(activeLocale, game.arpCost),
+      });
     } else {
-      claimBtn.textContent = 'Resgatar';
+      claimBtn.textContent = t(activeLocale, 'btnClaim');
     }
     claimBtn.onclick = async () => {
       claimBtn.disabled = true;
-      claimBtn.textContent = 'Abrindo';
+      claimBtn.textContent = t(activeLocale, 'btnOpening');
       await chrome.runtime.sendMessage({
         target: 'background',
         action: 'claimSingleGame',
@@ -874,22 +930,21 @@ function createGameCard(
 
   const safeGameUrl = sanitizeStoreExternalUrl(game.url, game.store, STORE_LOGIN_URLS[game.store]);
   const openLink = document.createElement('a');
-  openLink.className = 'btn-outline compact';
+  openLink.className = 'btn-secondary compact';
   openLink.href = safeGameUrl;
   openLink.target = '_blank';
   openLink.rel = 'noopener noreferrer';
-  openLink.textContent = 'Abrir';
+  openLink.textContent = t(activeLocale, 'btnOpen');
   actions.append(openLink);
 
   const isIgnored = ignoredSet.has(game.id);
   if (isIgnored || game.status !== 'claimed') {
     const ignoreBtn = document.createElement('button');
     ignoreBtn.type = 'button';
-    ignoreBtn.className = 'btn-outline compact';
-    ignoreBtn.textContent = isIgnored ? 'Restaurar' : 'Ignorar';
-    ignoreBtn.title = isIgnored
-      ? 'Voltar a exibir e permitir resgate desta oferta'
-      : 'Ocultar esta oferta da lista e pular no resgate automático';
+    ignoreBtn.className = 'btn-ghost';
+    ignoreBtn.textContent = isIgnored
+      ? t(activeLocale, 'btnRestore')
+      : t(activeLocale, 'btnIgnore');
     ignoreBtn.onclick = async () => {
       await updateState((s) => {
         const cur = new Set<string>(s.ignoredIds ?? []);
@@ -920,14 +975,15 @@ function compareGamesBySortMode(a: FreeGame, b: FreeGame, mode: SortMode): numbe
     playtest: 1,
     dlc: 2,
   };
+  const bcp47 = LOCALE_MAP[activeLocale]?.bcp47 ?? 'en';
 
   if (mode === 'title_asc') {
-    return a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' });
+    return a.title.localeCompare(b.title, bcp47, { sensitivity: 'base' });
   }
   if (mode === 'store') {
-    const st = STORE_LABELS[a.store].localeCompare(STORE_LABELS[b.store], 'pt-BR');
+    const st = STORE_LABELS[a.store].localeCompare(STORE_LABELS[b.store], bcp47);
     if (st !== 0) return st;
-    return a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' });
+    return a.title.localeCompare(b.title, bcp47, { sensitivity: 'base' });
   }
   if (mode === 'ending_soon') {
     const ta = a.endDate ? new Date(a.endDate).getTime() : Number.POSITIVE_INFINITY;
@@ -951,7 +1007,7 @@ function compareGamesBySortMode(a: FreeGame, b: FreeGame, mode: SortMode): numbe
   if (Boolean(a.isNew) !== Boolean(b.isNew)) {
     return a.isNew ? -1 : 1;
   }
-  return a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' });
+  return a.title.localeCompare(b.title, bcp47, { sensitivity: 'base' });
 }
 
 function renderGames(state: ExtensionState): void {
@@ -968,7 +1024,7 @@ function renderGames(state: ExtensionState): void {
       !(g.platformLabel ?? '').toLowerCase().includes(q) &&
       !(g.subtitle ?? '').toLowerCase().includes(q) &&
       !STORE_LABELS[g.store].toLowerCase().includes(q) &&
-      !(g.genres ?? []).some((gen) => (GENRE_LABELS[gen] ?? '').toLowerCase().includes(q))
+      !(g.genres ?? []).some((gen) => t(activeLocale, GENRE_MSG_KEYS[gen]).toLowerCase().includes(q))
     ) {
       return false;
     }
@@ -980,10 +1036,10 @@ function renderGames(state: ExtensionState): void {
     const empty = document.createElement('div');
     empty.className = 'empty';
     empty.textContent = hasActiveGameFilters()
-      ? 'Nenhuma oferta corresponde aos filtros selecionados'
+      ? t(activeLocale, 'emptyFiltered')
       : currentFilter !== 'all'
-        ? `Nenhuma oferta ativa em ${STORE_LABELS[currentFilter]} neste momento`
-        : 'Nenhum jogo listado no momento. Clique em Verificar para consultar as lojas';
+        ? t(activeLocale, 'emptyStore', { store: STORE_LABELS[currentFilter] })
+        : t(activeLocale, 'emptyAll');
     list.append(empty);
     return;
   }
@@ -1011,10 +1067,14 @@ function renderGames(state: ExtensionState): void {
     const header = document.createElement('div');
     header.className = 'upcoming-header';
     const label = document.createElement('span');
-    label.textContent = `Em breve (${upcoming.length})`;
+    label.textContent = t(activeLocale, 'upcomingHeader', {
+      n: formatLocaleNumber(activeLocale, upcoming.length),
+    });
     const toggleBtn = document.createElement('button');
-    toggleBtn.className = 'btn-outline compact';
-    toggleBtn.textContent = hideUpcoming ? 'Mostrar' : 'Ocultar';
+    toggleBtn.className = 'btn-secondary compact';
+    toggleBtn.textContent = hideUpcoming
+      ? t(activeLocale, 'btnShow')
+      : t(activeLocale, 'btnHide');
     toggleBtn.onclick = () => {
       hideUpcoming = !hideUpcoming;
       void saveUiState();
@@ -1040,7 +1100,7 @@ function renderKeys(state: ExtensionState): void {
   if (state.savedKeys.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty';
-    empty.textContent = 'Nenhuma chave capturada ainda';
+    empty.textContent = t(activeLocale, 'emptyKeys');
     list.append(empty);
     return;
   }
@@ -1048,9 +1108,7 @@ function renderKeys(state: ExtensionState): void {
   for (const item of state.savedKeys) {
     const card = document.createElement('div');
     card.className =
-      highlightedItemId && highlightedItemId === item.id
-        ? 'key-card is-highlighted'
-        : 'key-card';
+      highlightedItemId && highlightedItemId === item.id ? 'key-card is-highlighted' : 'key-card';
     card.dataset.keyId = item.id;
 
     const left = document.createElement('div');
@@ -1058,18 +1116,14 @@ function renderKeys(state: ExtensionState): void {
 
     const title = document.createElement('div');
     title.className = 'game-title';
-    title.textContent = item.title;
+    title.append(makeBdi(item.title));
 
     const isRevealed = item.redeemed || revealedKeyIds.has(item.id);
     const code = document.createElement('button');
     code.type = 'button';
     code.className = 'key-code';
+    code.dir = 'ltr';
     code.textContent = isRevealed ? item.code : maskSerialCode(item.code);
-    code.title = item.redeemed
-      ? 'Chave já ativada'
-      : isRevealed
-        ? 'Clique para ocultar o código na tela'
-        : 'Código protegido contra captura de tela — clique para revelar';
     if (!item.redeemed) {
       code.onclick = () => {
         if (revealedKeyIds.has(item.id)) {
@@ -1087,15 +1141,16 @@ function renderKeys(state: ExtensionState): void {
 
     const storeChip = document.createElement('span');
     storeChip.className = 'store-tag';
-    const storeChipName = document.createElement('span');
-    storeChipName.textContent = STORE_LABELS[item.store];
-    storeChip.append(createStoreIcon(item.store, 'store-tag-icon'), storeChipName);
+    storeChip.append(createStoreIcon(item.store, 'store-tag-icon'), makeBdi(STORE_LABELS[item.store]));
 
-    const platBadge = document.createElement('span');
-    platBadge.className = `meta-chip${item.kind === 'steam' ? ' chip-steam' : ''}`;
-    platBadge.textContent =
-      item.platformLabel ??
-      (item.kind === 'steam' ? 'Steam' : item.kind === 'gog' ? 'GOG' : 'Site / In-Game');
+    const platText = document.createElement('span');
+    platText.className = 'ticket-rail';
+    platText.append(
+      makeBdi(
+        item.platformLabel ??
+          (item.kind === 'steam' ? 'Steam' : item.kind === 'gog' ? 'GOG' : 'In-Game'),
+      ),
+    );
 
     const dot = document.createElement('span');
     dot.className = `status-dot ${item.redeemed ? 'dot-logged_in' : 'dot-unknown'}`;
@@ -1103,11 +1158,11 @@ function renderKeys(state: ExtensionState): void {
     stateSpan.textContent = item.note
       ? item.note
       : item.redeemed
-        ? 'Ativada'
+        ? t(activeLocale, 'keyActivated')
         : item.kind === 'generic'
-          ? 'Resgate manual no jogo/site'
-          : 'Pendente de ativação';
-    metaLine.append(storeChip, platBadge, dot, stateSpan);
+          ? t(activeLocale, 'keyManual')
+          : t(activeLocale, 'keyPending');
+    metaLine.append(storeChip, platText, dot, stateSpan);
 
     left.append(title, code, metaLine);
 
@@ -1115,13 +1170,13 @@ function renderKeys(state: ExtensionState): void {
     actions.className = 'game-actions';
 
     const copyBtn = document.createElement('button');
-    copyBtn.className = 'btn-solid compact';
-    copyBtn.textContent = 'Copiar';
+    copyBtn.className = !item.redeemed ? 'btn-primary compact' : 'btn-secondary compact';
+    copyBtn.textContent = t(activeLocale, 'btnCopy');
     copyBtn.onclick = async () => {
       await navigator.clipboard.writeText(item.code).catch(() => undefined);
-      copyBtn.textContent = 'Copiado';
+      copyBtn.textContent = t(activeLocale, 'btnCopied');
       setTimeout(() => {
-        copyBtn.textContent = 'Copiar';
+        copyBtn.textContent = t(activeLocale, 'btnCopy');
       }, 1500);
     };
     actions.append(copyBtn);
@@ -1129,11 +1184,14 @@ function renderKeys(state: ExtensionState): void {
     if (!item.redeemed && (item.kind === 'steam' || item.kind === 'gog')) {
       const targetPlatform: 'steam' | 'gog' = item.kind;
       const redeemBtn = document.createElement('button');
-      redeemBtn.className = 'btn-outline compact';
-      redeemBtn.textContent = targetPlatform === 'gog' ? 'Ativar GOG' : 'Ativar Steam';
+      redeemBtn.className = 'btn-secondary compact';
+      redeemBtn.textContent =
+        targetPlatform === 'gog'
+          ? t(activeLocale, 'btnActivateGog')
+          : t(activeLocale, 'btnActivateSteam');
       redeemBtn.onclick = async () => {
         redeemBtn.disabled = true;
-        redeemBtn.textContent = 'Ativando';
+        redeemBtn.textContent = t(activeLocale, 'btnActivating');
         await chrome.runtime.sendMessage({
           target: 'background',
           action: 'redeemSavedKey',
@@ -1146,18 +1204,18 @@ function renderKeys(state: ExtensionState): void {
       const safeKeyUrl = sanitizeStoreExternalUrl(item.url, item.store, '');
       if (safeKeyUrl) {
         const siteLink = document.createElement('a');
-        siteLink.className = 'btn-outline compact';
+        siteLink.className = 'btn-secondary compact';
         siteLink.href = safeKeyUrl;
         siteLink.target = '_blank';
         siteLink.rel = 'noopener noreferrer';
-        siteLink.textContent = 'Instruções';
+        siteLink.textContent = t(activeLocale, 'btnInstructions');
         actions.append(siteLink);
       }
     }
 
     const removeBtn = document.createElement('button');
-    removeBtn.className = 'btn-outline compact';
-    removeBtn.textContent = 'Remover';
+    removeBtn.className = 'btn-ghost';
+    removeBtn.textContent = t(activeLocale, 'btnRemove');
     removeBtn.onclick = async () => {
       await chrome.runtime.sendMessage({
         target: 'background',
@@ -1173,6 +1231,8 @@ function renderKeys(state: ExtensionState): void {
 }
 
 function renderStoresAndAutomation(state: ExtensionState): void {
+  populateLanguageSelect(activeLocale, state.settings.language ?? 'auto');
+
   const autoClaimEl = document.getElementById('opt-autoclaim') as HTMLInputElement;
   const claimDlcsEl = document.getElementById('opt-claim-dlcs') as HTMLInputElement;
   const claimPlaytestsEl = document.getElementById('opt-claim-playtests') as HTMLInputElement;
@@ -1206,8 +1266,7 @@ function renderStoresAndAutomation(state: ExtensionState): void {
     const allPill = document.createElement('button');
     allPill.type = 'button';
     allPill.className = `genre-pill${selected.size === 0 ? ' active' : ''}`;
-    allPill.textContent = 'Todas';
-    allPill.title = 'Resgatar jogos de qualquer categoria';
+    allPill.textContent = t(activeLocale, 'genrePillAll');
     allPill.onclick = async () => {
       await updateState((s) => {
         s.settings.allowedGenres = [];
@@ -1218,8 +1277,9 @@ function renderStoresAndAutomation(state: ExtensionState): void {
     for (const def of GAME_GENRES) {
       const pill = document.createElement('button');
       pill.type = 'button';
+      pill.dataset.genre = def.id;
       pill.className = `genre-pill${selected.has(def.id) ? ' active' : ''}`;
-      pill.textContent = def.label;
+      pill.textContent = t(activeLocale, GENRE_MSG_KEYS[def.id]);
       pill.onclick = async () => {
         await updateState((s) => {
           const cur = new Set<GameGenre>(s.settings.allowedGenres ?? []);
@@ -1234,6 +1294,7 @@ function renderStoresAndAutomation(state: ExtensionState): void {
       genrePicker.append(pill);
     }
   }
+
   onlySteamEl.checked = state.settings.onlySteamThirdParty;
   autoRedeemEl.checked = state.settings.autoRedeemKeys;
   notifEl.checked = state.settings.notifications;
@@ -1294,7 +1355,7 @@ function renderStoresAndAutomation(state: ExtensionState): void {
     const body = document.createElement('div');
     const title = document.createElement('div');
     title.className = 'store-card-title';
-    title.textContent = STORE_LABELS[store];
+    title.append(makeBdi(STORE_LABELS[store]));
 
     const status = document.createElement('div');
     status.className = 'store-card-status';
@@ -1305,9 +1366,15 @@ function renderStoresAndAutomation(state: ExtensionState): void {
     const statusParts = [loginStatusText(health.login)];
     if (health.accountInfo) statusParts.push(health.accountInfo);
     if (storeAvail > 0) {
-      statusParts.push(`${storeAvail} ${storeAvail === 1 ? 'disponível' : 'disponíveis'}`);
+      statusParts.push(
+        t(
+          activeLocale,
+          storeAvail === 1 ? 'storeAvailableCount' : 'storeAvailableCountPlural',
+          { n: formatLocaleNumber(activeLocale, storeAvail) },
+        ),
+      );
     }
-    statusText.textContent = statusParts.join(' · ');
+    statusText.append(makeBdi(statusParts.join(' · ')));
     status.append(dot, statusText);
 
     body.append(title, status);
@@ -1315,11 +1382,15 @@ function renderStoresAndAutomation(state: ExtensionState): void {
     const footer = document.createElement('div');
     footer.className = 'store-card-footer';
     const loginBtn = document.createElement('a');
-    loginBtn.className = 'btn-outline compact';
+    loginBtn.className =
+      health.login === 'logged_in' ? 'btn-secondary compact' : 'btn-primary compact';
     loginBtn.href = STORE_LOGIN_URLS[store];
     loginBtn.target = '_blank';
     loginBtn.rel = 'noopener noreferrer';
-    loginBtn.textContent = health.login === 'logged_in' ? 'Abrir loja' : 'Conectar';
+    loginBtn.textContent =
+      health.login === 'logged_in'
+        ? t(activeLocale, 'btnOpenStore')
+        : t(activeLocale, 'btnConnect');
     footer.append(loginBtn);
 
     card.append(top, body, footer);
@@ -1334,31 +1405,34 @@ function renderHistory(state: ExtensionState): void {
   if (state.activity.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty';
-    empty.textContent = 'Nenhum evento registrado ainda';
+    empty.textContent = t(activeLocale, 'emptyHistory');
     container.append(empty);
     return;
   }
 
+  const bcp47 = LOCALE_MAP[activeLocale]?.bcp47 ?? 'en';
   for (const item of state.activity) {
     const el = document.createElement('div');
     el.className = 'activity-item';
-    const time = new Date(item.timestamp).toLocaleTimeString('pt-BR', {
+    const time = new Date(item.timestamp).toLocaleTimeString(bcp47, {
       hour: '2-digit',
       minute: '2-digit',
     });
-    const storeName = item.store === 'system' ? 'Sistema' : STORE_LABELS[item.store];
+    const storeName =
+      item.store === 'system' ? t(activeLocale, 'systemActor') : STORE_LABELS[item.store];
 
     const top = document.createElement('div');
     top.className = 'activity-top';
     const storeSpan = document.createElement('span');
     storeSpan.className = 'activity-store';
-    storeSpan.textContent = storeName;
+    storeSpan.append(makeBdi(storeName));
     const timeSpan = document.createElement('span');
+    timeSpan.dir = 'ltr';
     timeSpan.textContent = time;
     top.append(storeSpan, timeSpan);
 
     const msgDiv = document.createElement('div');
-    msgDiv.textContent = item.message;
+    msgDiv.append(makeBdi(item.message));
 
     el.append(top, msgDiv);
     container.append(el);
@@ -1387,6 +1461,9 @@ async function render(options: { restoreSavedScroll?: boolean } = {}): Promise<v
       : mainScroll.scrollTop;
 
     const state = await loadState();
+    activeLocale = resolveActiveLocale(state.settings.language);
+    translateStaticDom(activeLocale);
+
     const permStatus = await getMissingStorePermissions(state.settings.stores);
     cachedMissingStores = permStatus.missingStores;
     cachedMissingOrigins = permStatus.missingOrigins;
@@ -1397,26 +1474,38 @@ async function render(options: { restoreSavedScroll?: boolean } = {}): Promise<v
     const liveStep = state.activity[0]?.message;
     const eyebrowEl = document.getElementById('last-check')!;
     eyebrowEl.textContent = state.isChecking
-      ? liveStep
-        ? `Em execução · ${liveStep}`
-        : 'Verificando lojas ativas...'
+      ? liveStep || t(activeLocale, 'checkingStores')
       : formatRelativeTime(state.lastCheckAt);
     eyebrowEl.title = eyebrowEl.textContent;
 
-    document.getElementById('claimed-counter')!.textContent = `${state.totalClaimed} resgatados`;
+    document.getElementById('claimed-counter')!.textContent = t(activeLocale, 'claimedCounter', {
+      n: formatLocaleNumber(activeLocale, state.totalClaimed),
+    });
 
     const availCount = state.games.filter((g) => g.status === 'available').length;
-    document.getElementById('nav-count-games')!.textContent = String(availCount);
-    document.getElementById('nav-count-keys')!.textContent = String(state.savedKeys.length);
+    document.getElementById('nav-count-games')!.textContent = formatLocaleNumber(
+      activeLocale,
+      availCount,
+    );
+    document.getElementById('nav-count-keys')!.textContent = formatLocaleNumber(
+      activeLocale,
+      state.savedKeys.length,
+    );
 
     const checkBtn = document.getElementById('btn-check-now') as HTMLButtonElement;
     const claimAllBtn = document.getElementById('btn-claim-all') as HTMLButtonElement;
     checkBtn.disabled = state.isChecking;
     claimAllBtn.disabled = state.isChecking;
-    checkBtn.textContent = state.isChecking ? 'Verificando' : 'Verificar';
+    checkBtn.textContent = state.isChecking
+      ? t(activeLocale, 'btnChecking')
+      : t(activeLocale, 'btnCheckNow');
+    claimAllBtn.textContent = state.isChecking
+      ? t(activeLocale, 'btnClaiming')
+      : t(activeLocale, 'btnClaimAll');
 
     document.getElementById('search-box-wrap')!.classList.toggle('hidden', currentTab !== 'games');
-    document.getElementById('view-title')!.textContent = VIEW_TITLES[currentTab] ?? 'Jogos';
+    const titleKey = VIEW_TITLE_KEYS[currentTab] ?? 'viewTitleGames';
+    document.getElementById('view-title')!.textContent = t(activeLocale, titleKey);
 
     renderSidebarStores(state);
     renderFilterBars(state);
@@ -1656,6 +1745,14 @@ function setupListeners(): void {
     });
   };
 
+  const langSelect = document.getElementById('opt-language') as HTMLSelectElement;
+  langSelect.onchange = async () => {
+    const nextLang = (langSelect.value || 'auto') as LanguageSetting;
+    await updateState((s) => {
+      s.settings.language = nextLang;
+    });
+  };
+
   const autoClaimEl = document.getElementById('opt-autoclaim') as HTMLInputElement;
   autoClaimEl.onchange = async () => {
     await updateState((s) => {
@@ -1798,7 +1895,8 @@ function setupListeners(): void {
     a.download = `monkey-grab-backup-${day}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    backupStatus.textContent = 'Backup exportado com sucesso';
+    backupStatus.dataset.customNotice = '1';
+    backupStatus.textContent = t(activeLocale, 'backupExportOk');
   };
 
   const fileImport = document.getElementById('file-import-backup') as HTMLInputElement;
@@ -1811,10 +1909,12 @@ function setupListeners(): void {
     try {
       const text = await file.text();
       await importStateBackup(text);
-      backupStatus.textContent = 'Backup restaurado com sucesso';
+      backupStatus.dataset.customNotice = '1';
+      backupStatus.textContent = t(activeLocale, 'backupImportOk');
       await render();
     } catch {
-      backupStatus.textContent = 'Arquivo JSON inválido para restauração';
+      backupStatus.dataset.customNotice = '1';
+      backupStatus.textContent = t(activeLocale, 'backupImportErr');
     } finally {
       fileImport.value = '';
     }

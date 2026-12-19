@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Monkey Grab"
+  },
+  "extDescription": {
+    "message": "Автоматически отслеживает и забирает бесплатные игры, DLC и ключи в 7 магазинах ПК."
+  },
+  "catalogLocale": {
+    "message": "ru"
+  }
+}

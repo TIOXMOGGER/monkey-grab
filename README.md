@@ -40,7 +40,8 @@
 ## Principais recursos
 
 - **Painel compacto e modo tela cheia**: abra pelo ícone da barra do navegador (`760×580`) ou expanda em aba completa com grade responsiva e ícones reais das 7 plataformas.
-- **Escolha e filtro por categoria de jogo**: filtre rapidamente na aba **Jogos** ou escolha na aba **Automação** apenas os estilos que você quer resgatar (**Ação**, **Aventura**, **Tiro / FPS**, **RPG**, **Estratégia**, **Simulação**, **Corrida e Esporte**, **Terror** e **Puzzle e Casual**).
+- **Multi-idioma automático (UI e lojas)**: detecta automaticamente o idioma do navegador entre **14 idiomas** (incluindo espelhamento RTL nativo para Árabe e tipografia CJK para Japonês, Coreano e Chinês, além de opção manual em **Preferências**) e reconhece botões, bloqueios e confirmações das lojas em qualquer idioma da conta.
+- **Escolha e filtro por categoria de jogo**: filtre rapidamente na aba **Jogos** ou escolha em **Preferências** apenas os estilos que você quer resgatar (**Ação**, **Aventura**, **Tiro / FPS**, **RPG**, **Estratégia**, **Simulação**, **Corrida e Esporte**, **Terror** e **Puzzle e Casual**).
 - **Filtros completos de ofertas**: filtre por loja, status (**Disponíveis**, **Na conta**, **Em breve**, **Ignorados**), tipo (**Jogos**, **DLCs**, **Playtests**), plataforma de ativação (**Steam**, **GOG**, **Epic**, **Amazon**, **Não-Steam** ou **Só 0 ARP / Grátis**), ordenação (**Disponíveis**, **Novos**, **Prazo**, **Nome A–Z**, **Loja**), botão **Ignorar** individual em cada oferta e lista de **palavras bloqueadas nos títulos**.
 - **Controle de pontos ARP na página Jogos**: veja exatamente quantos pontos ARP cada oferta do Alienware custa (`0 ARP · Grátis`, `100 ARP`, `1.000 ARP`, `2.000 ARP`) e escolha direto na aba **Jogos** se quer compra automática e até qual limite de ARP gastar.
 - **Notificações clicáveis**: clicar em qualquer notificação do sistema leva direto para a oferta encontrada, para a aba de verificação aberta ou para o cartão destacado na aba **Chaves**.
@@ -86,7 +87,8 @@ npm run build
 
 ```text
 ├── public/
-│   ├── icons/          # Logotipo e ícones (16, 48, 128 e 512 px)
+│   ├── _locales/       # Catálogos WebExtension em 14 idiomas
+│   ├── icons/          # Logotipo da extensão e ícones vetoriais oficiais das 7 lojas
 │   └── manifest.json   # Manifesto base MV3
 ├── src/
 │   ├── background.ts   # Agendamento, varredura das 7 lojas e roteamento de notificações

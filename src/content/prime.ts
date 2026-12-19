@@ -1,4 +1,9 @@
 import { loadState, updateState, updateStoreLogin } from '../shared/storage';
+import {
+  containsStorePhrase,
+  matchesStoreLabel,
+  PRIME_MULTI_LABELS,
+} from '../shared/store-labels';
 import type { FreeGame, LoginStatus } from '../shared/types';
 import {
   detectPrimeExternalPlatform,
@@ -26,20 +31,18 @@ function detectPrimeLogin(): LoginStatus {
   }
   const hasSignIn =
     document.querySelector('[data-a-target="sign-in-button"]') !== null ||
-    Array.from(document.querySelectorAll('button, a')).some((el) => {
-      const txt = (el.textContent ?? '').trim().toLowerCase();
-      return txt === 'sign in' || txt === 'fazer login';
-    });
+    Array.from(document.querySelectorAll('button, a')).some((el) =>
+      matchesStoreLabel(PRIME_MULTI_LABELS.signIn, el.textContent),
+    );
   if (hasSignIn) return 'logged_out';
   return 'unknown';
 }
 
 function hasActivePrimeMembership(): boolean {
   if (document.querySelector('[data-a-target="try-prime-button"]')) return false;
-  return !Array.from(document.querySelectorAll('button')).some((btn) => {
-    const txt = (btn.textContent ?? '').trim().toLowerCase();
-    return txt === 'try prime' || txt === 'experimente prime';
-  });
+  return !Array.from(document.querySelectorAll('button')).some((btn) =>
+    matchesStoreLabel(PRIME_MULTI_LABELS.tryPrime, btn.textContent),
+  );
 }
 
 function isCardCollected(card: Element): boolean {
@@ -252,9 +255,10 @@ async function claimPrimeOffer(gameId: string): Promise<void> {
     while (Date.now() < ctaDeadline) {
       ctaBtn =
         document.querySelector<HTMLButtonElement>('button[data-a-target="buy-box_call-to-action"]') ||
-        findButtonByText(document, 'get game', false) ||
-        findButtonByText(document, 'resgatar jogo', false) ||
-        findButtonByText(document, 'obter jogo', false);
+        Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+          containsStorePhrase(PRIME_MULTI_LABELS.claimCta, b.textContent),
+        ) ||
+        null;
       if (ctaBtn) break;
       await wait(300);
     }

@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Monkey Grab",
-  "version": "2.6.0",
-  "description": "Monkey Grab — agarra automaticamente jogos grátis, DLCs e chaves na Epic Games, Steam, GOG, IndieGala, Prime Gaming, Alienware Arena e AMD Gaming.",
+  "version": "2.7.0",
+  "default_locale": "en",
+  "description": "__MSG_extDescription__",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -10,7 +11,7 @@
   },
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "Monkey Grab · Catador de Jogos Grátis",
+    "default_title": "Monkey Grab",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

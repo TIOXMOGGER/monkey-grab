@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Monkey Grab"
+  },
+  "extDescription": {
+    "message": "Rileva e riscatta automaticamente giochi gratis, DLC e chiavi su 7 store PC."
+  },
+  "catalogLocale": {
+    "message": "it"
+  }
+}

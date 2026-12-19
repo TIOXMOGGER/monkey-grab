@@ -1,5 +1,10 @@
 import { isTrustedStoreUrl } from '../shared/security';
 import { loadState, updateState, updateStoreLogin } from '../shared/storage';
+import {
+  containsStorePhrase,
+  GOG_MULTI_LABELS,
+  matchesStoreLabel,
+} from '../shared/store-labels';
 import type { FreeGame } from '../shared/types';
 import {
   GOG_CLAIM_URL,
@@ -264,14 +269,7 @@ async function redeemGogKeyOnPage(keyId: string, code: string): Promise<void> {
 
   while (Date.now() < flowDeadline) {
     const hasSuccessEl = document.querySelector('.success-message') !== null;
-    const bodyText = (document.body?.innerText ?? '').toLowerCase();
-    if (
-      hasSuccessEl ||
-      bodyText.includes('code redeemed successfully') ||
-      bodyText.includes('successfully redeemed') ||
-      bodyText.includes('added to your account') ||
-      bodyText.includes('will appear in your account')
-    ) {
+    if (hasSuccessEl || containsStorePhrase(GOG_MULTI_LABELS.successPhrases, document.body?.innerText)) {
       await sendBg({
         action: 'reportKeyRedeemResult',
         keyId,
@@ -298,12 +296,7 @@ async function redeemGogKeyOnPage(keyId: string, code: string): Promise<void> {
       }
     }
 
-    if (
-      bodyText.includes('code is expired') ||
-      bodyText.includes('already been used') ||
-      bodyText.includes('invalid code') ||
-      bodyText.includes('not found')
-    ) {
+    if (containsStorePhrase(GOG_MULTI_LABELS.invalidPhrases, document.body?.innerText)) {
       await sendBg({
         action: 'reportKeyRedeemResult',
         keyId,
@@ -316,7 +309,14 @@ async function redeemGogKeyOnPage(keyId: string, code: string): Promise<void> {
     }
 
     const btn =
-      findButtonByText(document, 'redeem', true) ?? findButtonByText(document, 'continue', true);
+      Array.from(
+        document.querySelectorAll<HTMLElement>('button, [role="button"], input[type="submit"]'),
+      ).find((el) => {
+        const txt = el instanceof HTMLInputElement ? el.value : el.textContent;
+        return matchesStoreLabel(GOG_MULTI_LABELS.redeemOrContinue, txt);
+      }) ??
+      findButtonByText(document, 'redeem', true) ??
+      findButtonByText(document, 'continue', true);
     if (
       btn &&
       !(btn as HTMLButtonElement).disabled &&

@@ -1,3 +1,9 @@
+import {
+  containsStorePhrase,
+  EPIC_MULTI_LABELS,
+  matchesStoreLabel,
+  normalizeStoreLabel,
+} from '../shared/store-labels';
 import type { LoginStatus } from '../shared/types';
 import { isEpicIosUrl } from '../stores/epic';
 import {
@@ -14,8 +20,6 @@ import {
 const RESUME_KEY = 'fgc_epic_resume_game_id';
 const EPIC_BUY_BUTTON_SELECTOR =
   '[data-testid="purchase-cta-button"], button[class*="_sidebarBuyButton_"]';
-const CONFIRMATION_TEXT =
-  /thanks for your order|it['’]s all yours|has been added to your library|thank you for buying|an email receipt has been sent/i;
 const LAUNCHER_PROMPT_SELECTOR = [
   '#launcher-onboard-install-prompt-title',
   '#launcher-onboard-rewards-intro-title',
@@ -46,31 +50,54 @@ function detectEpicLogin(): LoginStatus {
   return 'unknown';
 }
 
-function findEpicBuyButtons(doc: Document, label?: string): HTMLButtonElement[] {
-  const buttons = Array.from(
-    doc.querySelectorAll<HTMLButtonElement>(EPIC_BUY_BUTTON_SELECTOR),
-  );
-  if (!label) return buttons;
-  const target = label.trim().toLowerCase();
-  return buttons.filter(
-    (btn) => (btn.textContent ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === target,
-  );
+function findEpicBuyButtons(doc: Document): HTMLButtonElement[] {
+  return Array.from(doc.querySelectorAll<HTMLButtonElement>(EPIC_BUY_BUTTON_SELECTOR));
 }
 
 function findEpicGetButton(doc: Document): HTMLButtonElement | null {
-  return findEpicBuyButtons(doc, 'get')[0] ?? null;
+  return (
+    findEpicBuyButtons(doc).find(
+      (btn) =>
+        matchesStoreLabel(EPIC_MULTI_LABELS.get, btn.textContent) &&
+        !matchesStoreLabel(EPIC_MULTI_LABELS.buyNow, btn.textContent),
+    ) ?? null
+  );
 }
 
 function countOwnedBuyButtons(doc: Document): number {
-  return findEpicBuyButtons(doc, 'in library').length;
+  return findEpicBuyButtons(doc).filter((btn) =>
+    matchesStoreLabel(EPIC_MULTI_LABELS.owned, btn.textContent),
+  ).length;
+}
+
+function findMatchingActionButton(
+  root: ParentNode,
+  labelSet: ReadonlySet<string>,
+  forbidPaid = false,
+): HTMLElement | null {
+  const candidates = Array.from(
+    root.querySelectorAll<HTMLElement>('button, [role="button"], input[type="submit"]'),
+  );
+  for (const el of candidates) {
+    if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') {
+      continue;
+    }
+    const text = el instanceof HTMLInputElement ? el.value : (el.textContent ?? '');
+    if (!matchesStoreLabel(labelSet, text)) continue;
+    if (forbidPaid && EPIC_MULTI_LABELS.paidDangerPattern.test(normalizeStoreLabel(text))) {
+      continue;
+    }
+    return el;
+  }
+  return null;
 }
 
 function findDeviceNotSupportedContinue(root: Document): HTMLElement | null {
   const dialogs = Array.from(root.querySelectorAll<HTMLElement>('[role="dialog"]'));
   for (const dialog of dialogs) {
-    if (/not\s+(supported|compatible)/i.test(dialog.textContent ?? '')) {
-      const btn = findButtonByText(dialog, 'continue', true);
-      if (btn && !(btn as HTMLButtonElement).disabled) return btn;
+    if (containsStorePhrase(EPIC_MULTI_LABELS.deviceNotSupported, dialog.textContent)) {
+      const btn = findMatchingActionButton(dialog, EPIC_MULTI_LABELS.continueBtn);
+      if (btn) return btn;
     }
   }
   return null;
@@ -100,32 +127,25 @@ function isCloudflareCheck(doc: Document): boolean {
 function isRegionUnavailable(doc: Document): boolean {
   const gate = doc.querySelector<HTMLElement>('section[data-testid="content-gate"]');
   if (gate) {
-    const gateText = `${gate.getAttribute('aria-label') ?? ''} ${(gate.textContent ?? '').replace(/\s+/g, ' ')}`;
-    if (/unavailable in your (?:platform or )?region/i.test(gateText)) return true;
+    const gateText = `${gate.getAttribute('aria-label') ?? ''} ${gate.textContent ?? ''}`;
+    if (containsStorePhrase(EPIC_MULTI_LABELS.regionGatePhrases, gateText)) return true;
   }
-  const text = (doc.body?.innerText ?? '').toLowerCase();
-  return (
-    text.includes('currently unavailable in your region') ||
-    text.includes('unavailable in your platform or region') ||
-    text.includes('this product is currently unavailable')
-  );
+  return containsStorePhrase(EPIC_MULTI_LABELS.regionGatePhrases, doc.body?.innerText);
 }
 
 function isUserGate(doc: Document): boolean {
   if (isCloudflareCheck(doc)) return true;
   const gate = doc.querySelector<HTMLElement>('section[data-testid="content-gate"]');
   if (gate && !isRegionUnavailable(doc)) return true;
-  const text = (doc.body?.innerText ?? '').toLowerCase();
-  return (
-    text.includes('enter your date of birth') ||
-    text.includes('may not be appropriate for all ages')
-  );
+  return containsStorePhrase(EPIC_MULTI_LABELS.ageGatePhrases, doc.body?.innerText);
 }
 
 function isPurchaseComplete(doc: Document, roots: Document[], ownedBefore: number): boolean {
   if (countOwnedBuyButtons(doc) > ownedBefore) return true;
   if (roots.some((r) => r.querySelector(LAUNCHER_PROMPT_SELECTOR) !== null)) return true;
-  if (roots.some((r) => CONFIRMATION_TEXT.test(r.body?.innerText ?? ''))) return true;
+  if (roots.some((r) => containsStorePhrase(EPIC_MULTI_LABELS.donePhrases, r.body?.innerText))) {
+    return true;
+  }
   return false;
 }
 
@@ -225,8 +245,8 @@ async function claimEpicGame(gameId: string): Promise<void> {
       if (getBtn && !getBtn.disabled) break;
 
       const allBuyButtons = findEpicBuyButtons(document);
-      const isLoadingBuy = allBuyButtons.some(
-        (b) => (b.textContent ?? '').trim().toLowerCase() === 'loading',
+      const isLoadingBuy = allBuyButtons.some((b) =>
+        matchesStoreLabel(EPIC_MULTI_LABELS.loading, b.textContent),
       );
       if (!isLoadingBuy && countOwnedBuyButtons(document) > 0 && !getBtn) {
         await sendBg({
@@ -334,13 +354,23 @@ async function claimEpicGame(gameId: string): Promise<void> {
         continue;
       }
 
-      const confirmLabels = ['i accept', 'add to library', 'place order'];
-      for (const label of confirmLabels) {
-        if (clickedLabels.has(label)) continue;
+      const checkoutGroups: Array<{ key: string; set: ReadonlySet<string>; forbidPaid: boolean }> = [
+        { key: 'consent', set: EPIC_MULTI_LABELS.consentBtn, forbidPaid: false },
+        { key: 'freeOrder', set: EPIC_MULTI_LABELS.freeCheckoutBtn, forbidPaid: true },
+      ];
+      for (const group of checkoutGroups) {
+        if (clickedLabels.has(group.key)) continue;
         for (const root of roots) {
-          const btn = findButtonByText(root, label, true) ?? findButtonByText(root, label, false);
-          if (btn && !(btn as HTMLButtonElement).disabled) {
-            clickedLabels.add(label);
+          // Bloqueia qualquer clique caso o checkout mostre valor pago diferente de zero
+          if (
+            group.forbidPaid &&
+            EPIC_MULTI_LABELS.paidDangerPattern.test(normalizeStoreLabel(root.body?.innerText ?? ''))
+          ) {
+            continue;
+          }
+          const btn = findMatchingActionButton(root, group.set, group.forbidPaid);
+          if (btn) {
+            clickedLabels.add(group.key);
             await wait(randomBetween(250, 450));
             realClick(btn);
             checkoutDeadline = Math.max(checkoutDeadline, Date.now() + 30_000);

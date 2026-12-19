@@ -1,3 +1,5 @@
+import type { LanguageSetting } from './i18n';
+
 export type StoreId =
   | 'epic'
   | 'steam'
@@ -122,6 +124,7 @@ export interface ExtensionSettings {
   epicIos: boolean;
   indiegalaWheel: boolean;
   alienwareQuests: boolean;
+  language: LanguageSetting;
   blockedKeywords: string[];
   allowedGenres: GameGenre[];
   stores: {

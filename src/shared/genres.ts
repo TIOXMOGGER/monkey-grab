@@ -105,39 +105,39 @@ const EPIC_TAG_TO_GENRE: Record<string, GameGenre[]> = {
 const GENRE_PATTERNS: ReadonlyArray<{ genre: GameGenre; re: RegExp }> = [
   {
     genre: 'tiro',
-    re: /\b(?:shooter|fps|first[- ]person shooter|third[- ]person shooter|shoot\s*'em\s*up|shmup|bullet\s*hell|sniper|gunfight|warfare|battlefield|counter[- ]strike|doom|quake|halo|call of duty|killing floor|payday|borderlands|valorant|overwatch|apex|tiro)\b/i,
+    re: /(?:(?:\b(?:shooter|fps|first[- ]person shooter|third[- ]person shooter|shoot\s*'em\s*up|shmup|bullet\s*hell|sniper|gunfight|warfare|battlefield|counter[- ]strike|doom|quake|halo|call of duty|killing floor|payday|borderlands|valorant|overwatch|apex|tiro|disparos|tir\b|schütze|sparatutto|strzelanka|шутер|nişancı)\b)|(?:シューティング|슈팅|射击|射擊|تصويب))/i,
   },
   {
     genre: 'rpg',
-    re: /\b(?:rpg|role[- ]playing|jrpg|arpg|crpg|mmorpg|dungeon\s*crawler|souls[- ]like|soulslike|roguelike\s*rpg|baldur|witcher|elder scrolls|fallout|diablo|final fantasy|dragon age|pathfinder|divinity|pillars of eternity)\b/i,
+    re: /(?:(?:\b(?:rpg|role[- ]playing|jrpg|arpg|crpg|mmorpg|dungeon\s*crawler|souls[- ]like|soulslike|roguelike\s*rpg|juego de rol|jeu de r[oô]le|rollenspiel|gioco di ruolo|gra fabularna|ролевая|rol yapma|baldur|witcher|elder scrolls|fallout|diablo|final fantasy|dragon age|pathfinder|divinity|pillars of eternity)\b)|(?:ロールプレイング|롤플레잉|角色扮演|تقمص الأدوار))/i,
   },
   {
     genre: 'estrategia',
-    re: /\b(?:strategy|estrat[eé]gia|tactical|tactics|turn[- ]based|rts|real[- ]time strategy|tower\s*defense|4x|grand\s*strategy|deckbuilder|card\s*battler|civilization|total war|age of empires|xcom|stellaris|crusader kings|warhammer|bloons)\b/i,
+    re: /(?:(?:\b(?:strategy|estrat[eé]gia|estrategia|strat[eé]gie|strategie|strategia|стратегия|strateji|tactical|tactics|turn[- ]based|rts|real[- ]time strategy|tower\s*defense|4x|grand\s*strategy|deckbuilder|card\s*battler|civilization|total war|age of empires|xcom|stellaris|crusader kings|warhammer|bloons)\b)|(?:ストラテジー|戦略|전략|策略|战略|استراتيجية))/i,
   },
   {
     genre: 'simulacao',
-    re: /\b(?:simulation|simulator|simula[cç][aã]o|simulador|tycoon|management|city\s*builder|farming|colony\s*sim|life\s*sim|parkasaurus|cities:\s*skylines|sims|planet\s*coaster|planet\s*zoo|two\s*point|farming\s*simulator|truck\s*simulator|flight\s*simulator)\b/i,
+    re: /(?:(?:\b(?:simulation|simulator|simula[cç][aã]o|simulaci[oó]n|simulazione|symulacja|симулятор|simülasyon|simulador|tycoon|management|city\s*builder|farming|colony\s*sim|life\s*sim|parkasaurus|cities:\s*skylines|sims|planet\s*coaster|planet\s*zoo|two\s*point|farming\s*simulator|truck\s*simulator|flight\s*simulator)\b)|(?:シミュレーション|시뮬레이션|模拟|模擬|محاكاة))/i,
   },
   {
     genre: 'corrida_esporte',
-    re: /\b(?:racing|corrida|motorsport|drift|rally|kart|sports?|esporte|football|soccer|basketball|skate|golf|tennis|fifa|nba|f1\s*20|forza|need for speed|gran turismo|dirt\s*\d|grid|burnout|hot wheels|rocket league)\b/i,
+    re: /(?:(?:\b(?:racing|corrida|carreras|course|rennspiel|corse|wyścigi|гонки|yarış|motorsport|drift|rally|kart|sports?|esportes?|deportes?|sport|спорт|spor|football|soccer|basketball|skate|golf|tennis|fifa|nba|f1\s*20|forza|need for speed|gran turismo|dirt\s*\d|grid|burnout|hot wheels|rocket league)\b)|(?:レーシング|スポーツ|레이싱|스포츠|竞速|体育|競速|體育|سباق|رياضة))/i,
   },
   {
     genre: 'terror',
-    re: /\b(?:horror|terror|survival\s*horror|psychological\s*horror|zombie|undead|lovecraft|eldritch|haunted|ghost\s*hunt|dead\s*by\s*daylight|resident\s*evil|silent\s*hill|outlast|amnesia|alan\s*wake|dead\s*space|phasmophobia|dredge|dead\s*age)\b/i,
+    re: /(?:(?:\b(?:horror|terror|horreur|orrore|хоррор|ужасы|korku|survival\s*horror|psychological\s*horror|zombie|undead|lovecraft|eldritch|haunted|ghost\s*hunt|dead\s*by\s*daylight|resident\s*evil|silent\s*hill|outlast|amnesia|alan\s*wake|dead\s*space|phasmophobia|dredge|dead\s*age)\b)|(?:ホラー|공포|호러|恐怖|رعب))/i,
   },
   {
     genre: 'puzzle_casual',
-    re: /\b(?:puzzle|casual|match[- ]3|hidden\s*object|point[- ]and[- ]click|platformer|plataforma|visual\s*novel|cozy|relaxing|arcade\s*puzzle|tetris|portal|witness|baba\s*is\s*you|overcooked|fall\s*guys)\b/i,
+    re: /(?:(?:\b(?:puzzle|quebra[- ]cabe[cç]a|rompecabezas|casse[- ]t[eê]te|rätsel|головоломка|bulmaca|casual|match[- ]3|hidden\s*object|point[- ]and[- ]click|platformer|plataforma|plateforme|plattform|платформер|visual\s*novel|cozy|relaxing|arcade\s*puzzle|tetris|portal|witness|baba\s*is\s*you|overcooked|fall\s*guys)\b)|(?:パズル|カジュアル|퍼즐|캐주얼|解谜|休闲|解謎|休閒|ألغاز))/i,
   },
   {
     genre: 'aventura',
-    re: /\b(?:adventure|aventura|exploration|open[- ]world|story[- ]rich|narrative|metroidvania|quest|odyssey|expedition|tomb\s*raider|uncharted|assassin'?s\s*creed|mafia|bioshock|dishonored|subnautica|outer\s*wilds|celeste)\b/i,
+    re: /(?:(?:\b(?:adventure|aventura|aventure|abenteuer|avventura|przygoda|приключения|macera|exploration|open[- ]world|story[- ]rich|narrative|metroidvania|quest|odyssey|expedition|tomb\s*raider|uncharted|assassin'?s\s*creed|mafia|bioshock|dishonored|subnautica|outer\s*wilds|celeste)\b)|(?:アドベンチャー|어드벤처|冒险|冒險|مغامرة))/i,
   },
   {
     genre: 'acao',
-    re: /\b(?:action|a[cç][aã]o|hack[- ]and[- ]slash|beat\s*'em\s*up|brawler|fighting|combat|stealth|cyberpunk|roguelike|roguelite|ghostrunner|dead\s*cells|hades|spell\s*brigade|devil\s*may\s*cry|batman|spider[- ]man|gta|grand\s*theft\s*auto|hitman|control|just\s*cause)\b/i,
+    re: /(?:(?:\b(?:action|a[cç][aã]o|acci[oó]n|aktion|azione|akcja|экшен|боевик|aksiyon|hack[- ]and[- ]slash|beat\s*'em\s*up|brawler|fighting|combat|stealth|cyberpunk|roguelike|roguelite|ghostrunner|dead\s*cells|hades|spell\s*brigade|devil\s*may\s*cry|batman|spider[- ]man|gta|grand\s*theft\s*auto|hitman|control|just\s*cause)\b)|(?:アクション|액션|动作|動作|أكشن|إثارة))/i,
   },
 ];
 

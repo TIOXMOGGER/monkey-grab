@@ -1,6 +1,6 @@
 {
   "name": "monkey-grab",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "Extensão para Firefox e Chrome que encontra, notifica e resgata jogos grátis, DLCs e chaves na Epic Games, Steam, GOG, IndieGala, Prime Gaming, Alienware Arena e AMD Gaming.",
   "license": "GPL-3.0-only",
   "repository": {

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,71 +9,68 @@
 <body>
   <div class="shell">
     <aside class="sidebar">
-      <div class="brand-card" title="Monkey Grab · Catador de Jogos Grátis">
-        <div class="brand-tile" aria-hidden="true">
-          <img src="../icons/icon128.png" alt="" class="brand-logo-img" />
-        </div>
+      <div class="brand-lockup">
+        <img src="../icons/icon128.png" alt="" class="brand-mark" />
         <div class="brand-meta">
           <div class="brand-title">Monkey Grab</div>
-          <div id="claimed-counter" class="brand-sub">0 resgatados</div>
+          <div id="claimed-counter" class="brand-sub">0 na conta</div>
         </div>
       </div>
 
       <div class="nav-group">
-        <div class="nav-section-label">Painel</div>
-        <nav class="nav-list" role="tablist" aria-label="Seções">
+        <div class="nav-section-label" data-i18n="navSectionPanel">Biblioteca</div>
+        <nav class="nav-list" role="tablist">
           <button class="nav-item active" data-tab="games" role="tab" aria-selected="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="3" width="7" height="7" rx="1.5" />
               <rect x="14" y="3" width="7" height="7" rx="1.5" />
               <rect x="3" y="14" width="7" height="7" rx="1.5" />
               <rect x="14" y="14" width="7" height="7" rx="1.5" />
             </svg>
-            <span>Jogos</span>
+            <span class="nav-label" data-i18n="tabGames">Jogos</span>
             <span id="nav-count-games" class="nav-count">0</span>
           </button>
 
           <button class="nav-item" data-tab="keys" role="tab" aria-selected="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="7.5" cy="15.5" r="4.5" />
               <path d="m10.8 12.2 9.2-9.2" />
               <path d="m17 6 3 3" />
               <path d="m14.5 8.5 2.5 2.5" />
             </svg>
-            <span>Chaves</span>
+            <span class="nav-label" data-i18n="tabKeys">Chaves</span>
             <span id="nav-count-keys" class="nav-count">0</span>
           </button>
 
           <button class="nav-item" data-tab="stores" role="tab" aria-selected="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 9.5 5 4h14l2 5.5" />
               <path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
               <path d="M5 12.5V20h14v-7.5" />
             </svg>
-            <span>Lojas</span>
+            <span class="nav-label" data-i18n="tabStores">Lojas</span>
           </button>
 
           <button class="nav-item" data-tab="automation" role="tab" aria-selected="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+              <circle cx="12" cy="12" r="3" />
             </svg>
-            <span>Automação</span>
+            <span class="nav-label" data-i18n="tabAutomation">Preferências</span>
           </button>
 
           <button class="nav-item" data-tab="history" role="tab" aria-selected="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 6h16" />
-              <path d="M4 12h16" />
-              <path d="M4 18h10" />
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
             </svg>
-            <span>Histórico</span>
+            <span class="nav-label" data-i18n="tabHistory">Registro</span>
           </button>
         </nav>
       </div>
 
       <div class="sidebar-stores">
-        <div class="nav-section-label">Conexões</div>
+        <div class="nav-section-label" data-i18n="navSectionConnections">Contas</div>
         <div id="sidebar-stores-list" class="sidebar-stores-list"></div>
       </div>
     </aside>
@@ -81,23 +78,23 @@
     <div class="workspace">
       <header class="topbar">
         <div class="topbar-titles">
-          <div class="eyebrow" id="last-check">Nunca verificado</div>
-          <h1 id="view-title">Jogos</h1>
+          <h1 id="view-title">Ofertas ativas</h1>
+          <div class="eyebrow" id="last-check">Ainda não verificado</div>
         </div>
 
         <div class="topbar-controls">
           <label class="search-box" id="search-box-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
-            <input type="search" id="search-input" placeholder="Buscar jogo ou loja" autocomplete="off" />
-            <kbd class="keycap">/</kbd>
+            <input type="search" id="search-input" placeholder="Buscar título ou loja" autocomplete="off" />
+            <kbd class="keycap" dir="ltr">/</kbd>
           </label>
-          <button id="btn-claim-all" class="btn-outline" title="Verificar e resgatar ofertas elegíveis agora">Resgatar</button>
-          <button id="btn-check-now" class="btn-solid">Verificar</button>
-          <button id="btn-popout" class="btn-icon" title="Expandir em tela cheia" aria-label="Expandir em tela cheia">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <button id="btn-check-now" class="btn-secondary" data-i18n="btnCheckNow">Verificar</button>
+          <button id="btn-claim-all" class="btn-primary" data-i18n="btnClaimAll">Resgatar</button>
+          <button id="btn-popout" class="btn-icon" aria-label="Abrir em aba completa">
+            <svg class="icon-directional" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M15 3h6v6" />
               <path d="M10 14 21 3" />
               <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
@@ -111,8 +108,8 @@
 
         <section id="tab-games" class="tab-panel active">
           <div class="filter-toolbar">
-            <div class="filters" role="toolbar" aria-label="Filtrar por loja">
-              <button class="filter-btn active" data-store="all">Todos</button>
+            <div class="filters" role="toolbar">
+              <button class="filter-btn active" data-store="all">Todas</button>
               <button class="filter-btn" data-store="epic">Epic</button>
               <button class="filter-btn" data-store="steam">Steam</button>
               <button class="filter-btn" data-store="gog">GOG</button>
@@ -123,67 +120,67 @@
             </div>
 
             <div class="subfilters">
-              <div class="seg-group" role="group" aria-label="Filtrar por status">
-                <button class="seg-btn active" data-status="all">Todos</button>
-                <button class="seg-btn" data-status="available">Disponíveis</button>
-                <button class="seg-btn" data-status="claimed">Na conta</button>
-                <button class="seg-btn" data-status="upcoming">Em breve</button>
-                <button class="seg-btn" data-status="ignored" id="btn-status-ignored">Ignorados</button>
+              <div class="seg-group" role="group">
+                <button class="seg-btn active" data-status="all" data-i18n="statusAll">Todos</button>
+                <button class="seg-btn" data-status="available" data-i18n="statusAvailable">Disponíveis</button>
+                <button class="seg-btn" data-status="claimed" data-i18n="statusClaimed">Na conta</button>
+                <button class="seg-btn" data-status="upcoming" data-i18n="statusUpcoming">Em breve</button>
+                <button class="seg-btn" data-status="ignored" id="btn-status-ignored">Ocultos</button>
               </div>
 
-              <div class="seg-group" role="group" aria-label="Filtrar por tipo">
-                <button class="seg-btn active" data-kind="all">Tudo</button>
-                <button class="seg-btn" data-kind="game">Jogos</button>
-                <button class="seg-btn" data-kind="dlc">DLCs</button>
-                <button class="seg-btn" data-kind="playtest">Playtests</button>
+              <div class="seg-group" role="group">
+                <button class="seg-btn active" data-kind="all" data-i18n="kindAll">Tudo</button>
+                <button class="seg-btn" data-kind="game" data-i18n="kindGame">Jogos</button>
+                <button class="seg-btn" data-kind="dlc" data-i18n="kindDlc">DLC</button>
+                <button class="seg-btn" data-kind="playtest" data-i18n="kindPlaytest">Playtests</button>
               </div>
             </div>
 
             <div class="subfilters subfilters-secondary">
-              <select id="filter-genre" class="select compact-select" aria-label="Filtrar por categoria do jogo">
-                <option value="all">Categorias</option>
-                <option value="acao">Ação</option>
-                <option value="aventura">Aventura</option>
-                <option value="tiro">Tiro / FPS</option>
-                <option value="rpg">RPG</option>
-                <option value="estrategia">Estratégia</option>
-                <option value="simulacao">Simulação</option>
-                <option value="corrida_esporte">Corrida e Esporte</option>
-                <option value="terror">Terror</option>
-                <option value="puzzle_casual">Puzzle e Casual</option>
+              <select id="filter-genre" class="select compact-select">
+                <option value="all" data-i18n="genreAll">Categorias</option>
+                <option value="acao" data-i18n="genre_acao">Ação</option>
+                <option value="aventura" data-i18n="genre_aventura">Aventura</option>
+                <option value="tiro" data-i18n="genre_tiro">Tiro / FPS</option>
+                <option value="rpg" data-i18n="genre_rpg">RPG</option>
+                <option value="estrategia" data-i18n="genre_estrategia">Estratégia</option>
+                <option value="simulacao" data-i18n="genre_simulacao">Simulação</option>
+                <option value="corrida_esporte" data-i18n="genre_corrida_esporte">Corrida e Esporte</option>
+                <option value="terror" data-i18n="genre_terror">Terror</option>
+                <option value="puzzle_casual" data-i18n="genre_puzzle_casual">Puzzle e Casual</option>
               </select>
 
-              <select id="filter-plat" class="select compact-select" aria-label="Filtrar por plataforma de ativação">
-                <option value="all">Ativação</option>
-                <option value="steam">Ativa na Steam</option>
-                <option value="gog">Ativa na GOG</option>
-                <option value="epic">Ativa na Epic</option>
-                <option value="amazon">Amazon / Prime</option>
-                <option value="nonsteam">Não-Steam</option>
-                <option value="free_only">Só 0 ARP / Grátis</option>
+              <select id="filter-plat" class="select compact-select">
+                <option value="all" data-i18n="platAll">Ativação</option>
+                <option value="steam" data-i18n="platSteam">Steam</option>
+                <option value="gog" data-i18n="platGog">GOG</option>
+                <option value="epic" data-i18n="platEpic">Epic</option>
+                <option value="amazon" data-i18n="platAmazon">Amazon</option>
+                <option value="nonsteam" data-i18n="platNonSteam">Não-Steam</option>
+                <option value="free_only" data-i18n="platFreeOnly">Só 0 ARP</option>
               </select>
 
-              <select id="filter-sort" class="select compact-select" aria-label="Ordenar jogos">
-                <option value="priority">Ordem: Padrão</option>
-                <option value="newest">Ordem: Novos</option>
-                <option value="ending_soon">Ordem: Prazo</option>
-                <option value="title_asc">Ordem: Nome (A–Z)</option>
-                <option value="store">Ordem: Loja</option>
+              <select id="filter-sort" class="select compact-select">
+                <option value="priority" data-i18n="sortPriority">Ordem: Padrão</option>
+                <option value="newest" data-i18n="sortNewest">Ordem: Novos</option>
+                <option value="ending_soon" data-i18n="sortEnding">Ordem: Prazo</option>
+                <option value="title_asc" data-i18n="sortTitle">Ordem: A–Z</option>
+                <option value="store" data-i18n="sortStore">Ordem: Loja</option>
               </select>
 
               <div class="quick-toggles">
-                <button id="btn-reset-filters" class="quick-toggle reset-toggle hidden" title="Restaurar todos os filtros de jogos">
-                  <span>Limpar filtros</span>
+                <button id="btn-reset-filters" class="quick-toggle reset-toggle hidden" type="button">
+                  <span data-i18n="btnResetFilters">Limpar</span>
                 </button>
 
-                <button id="btn-quick-arp" class="quick-toggle" title="Abrir opções de compra automática e pontos ARP do Alienware Arena">
+                <button id="btn-quick-arp" class="quick-toggle" type="button">
                   <span id="quick-arp-dot" class="status-dot dot-unknown"></span>
-                  <span id="quick-arp-text">Auto-ARP: Só 0 ARP</span>
+                  <span id="quick-arp-text">ARP: 0</span>
                 </button>
 
-                <button id="btn-quick-dlc" class="quick-toggle" title="Ativar ou desativar o resgate automático de DLCs e pacotes de itens">
+                <button id="btn-quick-dlc" class="quick-toggle" type="button">
                   <span id="quick-dlc-dot" class="status-dot dot-unknown"></span>
-                  <span id="quick-dlc-text">Auto-DLC: Não</span>
+                  <span id="quick-dlc-text">DLC: Não</span>
                 </button>
               </div>
             </div>
@@ -192,31 +189,29 @@
           <div id="alienware-games-panel" class="awa-games-panel hidden">
             <div class="awa-games-copy">
               <div class="awa-games-title-row">
-                <span class="awa-games-title">Alienware Arena · Compra automática por pontos ARP</span>
-                <span id="awa-games-balance" class="meta-chip chip-cost hidden"></span>
+                <span class="awa-games-title" data-i18n="awaPanelTitle">Alienware Arena · Limite automático de ARP</span>
+                <span id="awa-games-balance" class="awa-balance-tag hidden"></span>
               </div>
-              <div id="awa-games-desc" class="awa-games-desc">
-                Escolha se deseja resgatar automaticamente no Alienware e até quantos pontos ARP gastar.
-              </div>
+              <div id="awa-games-desc" class="awa-games-desc"></div>
             </div>
 
             <div class="awa-games-controls">
               <label class="awa-switch-wrap" for="opt-games-awa-autoclaim">
-                <span class="awa-switch-label">Compra automática</span>
+                <span class="awa-switch-label" data-i18n="awaAutoSwitch">Automático</span>
                 <span class="switch">
                   <input type="checkbox" id="opt-games-awa-autoclaim" />
                   <span class="slider"></span>
                 </span>
               </label>
 
-              <select id="opt-games-awa-max-arp" class="select compact-select" aria-label="Limite de pontos ARP na compra automática">
-                <option value="0">0 ARP (Não gastar pontos)</option>
-                <option value="50">Até 50 ARP</option>
-                <option value="100">Até 100 ARP</option>
-                <option value="500">Até 500 ARP</option>
-                <option value="1000">Até 1.000 ARP</option>
-                <option value="2000">Até 2.000 ARP</option>
-                <option value="99999">Sem limite de ARP</option>
+              <select id="opt-games-awa-max-arp" class="select compact-select">
+                <option value="0" data-i18n="arpOpt0">0 ARP (grátis)</option>
+                <option value="50" data-i18n="arpOpt50">Até 50 ARP</option>
+                <option value="100" data-i18n="arpOpt100">Até 100 ARP</option>
+                <option value="500" data-i18n="arpOpt500">Até 500 ARP</option>
+                <option value="1000" data-i18n="arpOpt1000">Até 1.000 ARP</option>
+                <option value="2000" data-i18n="arpOpt2000">Até 2.000 ARP</option>
+                <option value="99999" data-i18n="arpOptUnlimited">Sem limite</option>
               </select>
             </div>
           </div>
@@ -225,7 +220,7 @@
         </section>
 
         <section id="tab-keys" class="tab-panel">
-          <p class="panel-intro">Seriais capturados em resgates do Prime Gaming, Alienware Arena, IndieGala e AMD Gaming. Chaves Steam e GOG podem ser ativadas direto; códigos in-game abrem o site oficial.</p>
+          <p class="panel-intro" data-i18n="keysIntro">Seriais capturados em giveaways permanecem mascarados na tela. Clique no código para revelar ou ative direto na Steam e GOG.</p>
           <div id="keys-list" class="keys-list"></div>
         </section>
 
@@ -234,13 +229,13 @@
 
           <div class="surface-block">
             <div class="block-header">
-              <span class="block-title">Opções específicas por loja</span>
+              <span class="block-title" data-i18n="storeSpecificHeader">Regras por loja</span>
             </div>
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Alienware Arena · Compra automática</div>
-                <div class="setting-desc">Quando desativado, o Alienware apenas lista os jogos e seus custos em ARP para você escolher manualmente na página Jogos</div>
+                <div class="setting-label" data-i18n="setAwaAutoLabel">Alienware Arena · Resgate automático</div>
+                <div class="setting-desc" data-i18n="setAwaAutoDesc">Quando desligado, apenas lista os giveaways e seus custos em ARP</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="opt-alienware-autoclaim" />
@@ -250,24 +245,24 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Alienware Arena · Limite de gasto automático de ARP</div>
-                <div class="setting-desc">Controla quantos pontos ARP um resgate automático pode gastar (cliques manuais no card sempre confirmam)</div>
+                <div class="setting-label" data-i18n="setAwaMaxLabel">Alienware Arena · Teto automático de ARP</div>
+                <div class="setting-desc" data-i18n="setAwaMaxDesc">Máximo de pontos ARP gastos automaticamente por chave</div>
               </div>
               <select id="opt-alienware-max-arp" class="select">
-                <option value="0">0 ARP (Não gastar pontos)</option>
-                <option value="50">Até 50 ARP</option>
-                <option value="100">Até 100 ARP</option>
-                <option value="500">Até 500 ARP</option>
-                <option value="1000">Até 1.000 ARP</option>
-                <option value="2000">Até 2.000 ARP</option>
-                <option value="99999">Sem limite de ARP</option>
+                <option value="0" data-i18n="arpOpt0">0 ARP (grátis)</option>
+                <option value="50" data-i18n="arpOpt50">Até 50 ARP</option>
+                <option value="100" data-i18n="arpOpt100">Até 100 ARP</option>
+                <option value="500" data-i18n="arpOpt500">Até 500 ARP</option>
+                <option value="1000" data-i18n="arpOpt1000">Até 1.000 ARP</option>
+                <option value="2000" data-i18n="arpOpt2000">Até 2.000 ARP</option>
+                <option value="99999" data-i18n="arpOptUnlimited">Sem limite</option>
               </select>
             </div>
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Alienware Arena · Recompensas diárias e semanais (ARP)</div>
-                <div class="setting-desc">Coleta pontos ARP de login consecutivo, calendário promocional, tempo no site e missões rápidas</div>
+                <div class="setting-label" data-i18n="setAwaQuestsLabel">Alienware Arena · Coleta diária de ARP</div>
+                <div class="setting-desc" data-i18n="setAwaQuestsDesc">Visita o Control Center 1× ao dia para somar pontos</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="opt-alienware-quests" />
@@ -277,8 +272,8 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">IndieGala · Wheel of Fortune</div>
-                <div class="setting-desc">Gira automaticamente a roleta diária e extrai chaves Steam ganhas em G. Giveaway</div>
+                <div class="setting-label" data-i18n="setIgWheelLabel">IndieGala · Giro diário da roleta</div>
+                <div class="setting-desc" data-i18n="setIgWheelDesc">Gira a Wheel of Fortune e captura chaves Steam ganhas</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="opt-indiegala-wheel" />
@@ -288,21 +283,23 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Steam · Nota mínima de avaliações</div>
-                <div class="setting-desc">Pula jogos grátis na Steam abaixo da aprovação escolhida</div>
+                <div class="setting-label" data-i18n="setSteamRevLabel">Steam · Aprovação mínima</div>
+                <div class="setting-desc" data-i18n="setSteamRevDesc">Ignora jogos abaixo do índice de avaliações positivas</div>
               </div>
               <select id="opt-steam-review" class="select">
-                <option value="any">Qualquer nota</option>
-                <option value="70">70%+ · Positivas</option>
-                <option value="80">80%+ · Muito positivas</option>
-                <option value="90">90%+ · Extremamente</option>
+                <option value="any" data-i18n="revAny">Qualquer nota</option>
+                <option value="50">≥ 50%</option>
+                <option value="60">≥ 60%</option>
+                <option value="70">≥ 70%</option>
+                <option value="80">≥ 80%</option>
+                <option value="90">≥ 90%</option>
               </select>
             </div>
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Epic Games · Promoções -100% na loja</div>
-                <div class="setting-desc">Busca jogos pagos em oferta temporária gratuita além dos jogos semanais</div>
+                <div class="setting-label" data-i18n="setEpicSalesLabel">Epic Games · Promoções -100% na loja</div>
+                <div class="setting-desc" data-i18n="setEpicSalesDesc">Inclui jogos pagos em promoção gratuita fora da vitrine semanal</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="opt-epic-sales" />
@@ -312,8 +309,8 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Epic Games · Jogos grátis Android</div>
-                <div class="setting-desc">Inclui o jogo mobile semanal da Epic Games Store</div>
+                <div class="setting-label" data-i18n="setEpicAndroidLabel">Epic Games · Jogos Android</div>
+                <div class="setting-desc" data-i18n="setEpicAndroidDesc">Resgata ofertas mobile Android na conta Epic</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="opt-epic-android" />
@@ -323,8 +320,8 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Epic Games · Jogos grátis iPhone e iPad (UE)</div>
-                <div class="setting-desc">Disponível apenas para contas registradas na União Europeia</div>
+                <div class="setting-label" data-i18n="setEpicIosLabel">Epic Games · Jogos iOS (UE)</div>
+                <div class="setting-desc" data-i18n="setEpicIosDesc">Disponível apenas para contas da União Europeia</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="opt-epic-ios" />
@@ -338,8 +335,16 @@
           <div class="surface-block">
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Resgate automático</div>
-                <div class="setting-desc">Quando desativado, a extensão apenas lista e notifica as ofertas encontradas</div>
+                <div class="setting-label" data-i18n="setLangLabel">Idioma da interface</div>
+                <div class="setting-desc" data-i18n="setLangDesc">Detecta o idioma do navegador automaticamente ou fixa um idioma</div>
+              </div>
+              <select id="opt-language" class="select"></select>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-copy">
+                <div class="setting-label" data-i18n="setAutoClaimLabel">Resgate automático em segundo plano</div>
+                <div class="setting-desc" data-i18n="setAutoClaimDesc">Quando desligado, funciona apenas como radar e notificador</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="opt-autoclaim" />
@@ -349,8 +354,8 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Resgatar DLCs e pacotes de itens</div>
-                <div class="setting-desc">Inclui DLCs (-100% na Steam/Epic) e códigos de bônus/itens in-game (ex.: World of Warships, Dead by Daylight)</div>
+                <div class="setting-label" data-i18n="setDlcsLabel">Incluir DLCs e pacotes de itens</div>
+                <div class="setting-desc" data-i18n="setDlcsDesc">Resgata expansões -100% e itens in-game gratuitos</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="opt-claim-dlcs" />
@@ -360,8 +365,8 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Resgatar Playtests e Betas</div>
-                <div class="setting-desc">Inclui chaves de acesso antecipado e playtests (ex.: Nightholme Playtest na Steam)</div>
+                <div class="setting-label" data-i18n="setPlaytestsLabel">Incluir Playtests e Betas</div>
+                <div class="setting-desc" data-i18n="setPlaytestsDesc">Resgata chaves de acesso antecipado na Steam e lojas parceiras</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="opt-claim-playtests" />
@@ -371,30 +376,30 @@
 
             <div class="setting-row setting-row-col">
               <div class="setting-copy">
-                <div class="setting-label">Categorias de jogos para resgatar</div>
-                <div class="setting-desc">Escolha apenas os estilos que quiser (Ação, Aventura, Tiro, RPG...) ou mantenha Todas ativas</div>
+                <div class="setting-label" data-i18n="setGenresLabel">Categorias para resgatar</div>
+                <div class="setting-desc" data-i18n="setGenresDesc">Escolha seus estilos preferidos ou mantenha Todas marcadas</div>
               </div>
-              <div id="genre-picker-grid" class="genre-picker-grid" role="group" aria-label="Escolher categorias de jogos"></div>
+              <div id="genre-picker-grid" class="genre-picker-grid" role="group"></div>
             </div>
 
             <div class="setting-row setting-row-stack">
               <div class="setting-copy">
-                <div class="setting-label">Ignorar palavras nos títulos</div>
-                <div class="setting-desc">Pula no resgate automático ofertas cujo título contenha qualquer termo listado (separe por vírgula)</div>
+                <div class="setting-label" data-i18n="setBlockedLabel">Ignorar palavras nos títulos</div>
+                <div class="setting-desc" data-i18n="setBlockedDesc">Pula automaticamente títulos com estes termos (separados por vírgula)</div>
               </div>
               <input
                 type="text"
                 id="opt-blocked-keywords"
                 class="input-text"
-                placeholder="Ex.: soundtrack, demo, trial, wallpaper"
+                placeholder="soundtrack, artbook, demo, trial"
                 autocomplete="off"
               />
             </div>
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Apenas chaves Steam e GOG em sites externos</div>
-                <div class="setting-desc">No Alienware, AMD Gaming e Prime, pula códigos que não sejam ativáveis na Steam ou GOG</div>
+                <div class="setting-label" data-i18n="setOnlySteamLabel">Apenas chaves Steam e GOG em sites externos</div>
+                <div class="setting-desc" data-i18n="setOnlySteamDesc">No Alienware, AMD e Prime, ignora códigos fora da Steam/GOG</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="opt-only-steam" />
@@ -404,8 +409,8 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Ativar chaves automaticamente na Steam e GOG</div>
-                <div class="setting-desc">Envia apenas seriais confirmados como Steam ou GOG para ativação na conta</div>
+                <div class="setting-label" data-i18n="setAutoRedeemLabel">Ativar chaves automaticamente na Steam e GOG</div>
+                <div class="setting-desc" data-i18n="setAutoRedeemDesc">Registra seriais compatíveis direto na conta conectada</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="opt-autoredeem-keys" />
@@ -415,8 +420,8 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Notificações do sistema</div>
-                <div class="setting-desc">Exibe aviso quando novas ofertas são detectadas, resgatadas ou exigem verificação</div>
+                <div class="setting-label" data-i18n="setNotifLabel">Notificações do sistema</div>
+                <div class="setting-desc" data-i18n="setNotifDesc">Avisa quando novas ofertas ou chaves são obtidas</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="opt-notifications" />
@@ -426,18 +431,18 @@
 
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Frequência de verificação</div>
-                <div class="setting-desc">Ofertas com falha ou ARP pendente aguardam 12 h antes de nova tentativa automática</div>
+                <div class="setting-label" data-i18n="setFreqLabel">Intervalo de verificação</div>
+                <div class="setting-desc" data-i18n="setFreqDesc">Novas tentativas após falha aguardam 12 h de intervalo</div>
               </div>
               <div class="freq-controls">
                 <select id="opt-frequency" class="select">
-                  <option value="startup">Ao iniciar</option>
-                  <option value="1h">A cada 1 hora</option>
-                  <option value="6h">A cada 6 horas</option>
-                  <option value="12h">A cada 12 horas</option>
-                  <option value="24h">1 vez por dia</option>
+                  <option value="startup" data-i18n="freqStartup">Ao iniciar</option>
+                  <option value="1h" data-i18n="freq1h">A cada 1 h</option>
+                  <option value="6h" data-i18n="freq6h">A cada 6 h</option>
+                  <option value="12h" data-i18n="freq12h">A cada 12 h</option>
+                  <option value="24h" data-i18n="freq24h">Diariamente</option>
                 </select>
-                <select id="opt-daily-hour" class="select hidden" title="Horário diário"></select>
+                <select id="opt-daily-hour" class="select hidden" dir="ltr"></select>
               </div>
             </div>
           </div>
@@ -445,22 +450,21 @@
           <div class="surface-block backup-block">
             <div class="setting-row">
               <div class="setting-copy">
-                <div class="setting-label">Backup local</div>
-                <div id="backup-status" class="setting-desc">Exporte ou restaure suas chaves salvas, histórico e configurações em JSON</div>
+                <div class="setting-label" data-i18n="backupHeader">Backup local</div>
+                <div class="setting-desc" id="backup-status" data-i18n="backupDesc">Exporte ou restaure configurações, histórico e chaves em JSON</div>
               </div>
-              <div class="game-actions">
-                <button id="btn-export-backup" class="btn-outline compact">Exportar</button>
-                <button id="btn-import-backup" class="btn-solid compact">Importar</button>
-                <input type="file" id="file-import-backup" class="hidden" accept="application/json,.json" />
+              <div class="freq-controls">
+                <button id="btn-export-backup" class="btn-secondary compact" type="button" data-i18n="btnExport">Exportar JSON</button>
+                <button id="btn-import-backup" class="btn-secondary compact" type="button" data-i18n="btnImport">Importar JSON</button>
+                <input type="file" id="file-import-backup" accept="application/json" class="hidden" />
               </div>
             </div>
           </div>
         </section>
 
         <section id="tab-history" class="tab-panel">
-          <div class="section-bar">
-            <span class="setting-desc">Registro local das últimas verificações e resgates</span>
-            <button id="btn-clear-history" class="btn-outline compact">Limpar</button>
+          <div class="history-toolbar">
+            <button id="btn-clear-history" class="btn-secondary compact" type="button" data-i18n="btnClearHistory">Limpar registro</button>
           </div>
           <div id="activity-list" class="activity-list"></div>
         </section>

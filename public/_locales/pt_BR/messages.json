@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Monkey Grab"
+  },
+  "extDescription": {
+    "message": "Monitora e resgata automaticamente jogos grátis, DLCs e chaves em 7 lojas de PC."
+  },
+  "catalogLocale": {
+    "message": "pt-BR"
+  }
+}

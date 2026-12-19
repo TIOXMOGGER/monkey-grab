@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Monkey Grab"
+  },
+  "extDescription": {
+    "message": "自動偵測並領取 7 大 PC 遊戲平台的免費遊戲、DLC 與序號。"
+  },
+  "catalogLocale": {
+    "message": "zh-TW"
+  }
+}

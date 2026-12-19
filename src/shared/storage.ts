@@ -1,4 +1,5 @@
 import { normalizeAllowedGenres } from './genres';
+import { normalizeLanguageSetting } from './i18n';
 import {
   decryptSecretAtRest,
   encryptSecretAtRest,
@@ -38,6 +39,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   epicIos: false,
   indiegalaWheel: true,
   alienwareQuests: true,
+  language: 'auto',
   blockedKeywords: [],
   allowedGenres: [],
   stores: {
@@ -241,6 +243,7 @@ function normalizeStateObject(saved: Partial<ExtensionState> | undefined): Exten
         typeof saved.settings?.alienwareQuests === 'boolean'
           ? saved.settings.alienwareQuests
           : DEFAULT_SETTINGS.alienwareQuests,
+      language: normalizeLanguageSetting(saved.settings?.language),
       blockedKeywords: parseBlockedKeywords(saved.settings?.blockedKeywords),
       allowedGenres: normalizeAllowedGenres(saved.settings?.allowedGenres),
       stores: {
